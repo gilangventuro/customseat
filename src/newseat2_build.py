@@ -247,6 +247,40 @@ def _despike(name,x0,x1,z0,z1,it=25):
         for v,c in new.items(): v.co=c
     bm.to_mesh(o.data); bm.free()
 _despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
+# ---- cekungan kulit di sekeliling tepi atas/samping cangkang sandaran: kulit di luar kontur cangkang ditarik rata ke bibir cangkang
+def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.07,SINK=0.006,ST=0.005):
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector, kdtree
+    dg=bpy.context.evaluated_depsgraph_get()
+    sh=BVHTree.FromObject(bpy.data.objects[sname].evaluated_get(dg),dg)
+    xs=np.arange(x0,x1,ST); zs=np.arange(z0,z1,ST); Y=np.full((len(zs),len(xs)),np.nan)
+    for i,z in enumerate(zs):
+        for j,x in enumerate(xs):
+            r=sh.ray_cast(Vector((x,2.0,z)),Vector((0,-1,0)))
+            if r[0] is not None: Y[i,j]=r[0].y
+    M=~np.isnan(Y); Pm=np.pad(M,1,constant_values=False)
+    nb=Pm[:-2,1:-1]&Pm[2:,1:-1]&Pm[1:-1,:-2]&Pm[1:-1,2:]
+    B=M&~nb
+    bi,bj=np.nonzero(B); log('rimfill',kname,'bibir',len(bi))
+    kd=kdtree.KDTree(len(bi))
+    for n,(i,j) in enumerate(zip(bi,bj)): kd.insert((xs[j],zs[i],0),n)
+    kd.balance()
+    o=bpy.data.objects[kname]; me=o.data; n=0
+    for v in me.vertices:
+        c=v.co
+        if not (x0<=c.x<x1 and z0<=c.z<z1): continue
+        i=int(round((c.z-z0)/ST)); j=int(round((c.x-x0)/ST))
+        if i<0 or j<0 or i>=len(zs) or j>=len(xs): continue
+        ins=bool(M[i,j])
+        co,idx,d=kd.find((c.x,c.z,0))
+        if d>(0.06 if ins else R): continue
+        yr=Y[bi[idx],bj[idx]]-SINK
+        if yr-c.y<=0 or yr-c.y>MAXPULL: continue
+        t=d/R; w=1.0 if ins else 1-t*t*(3-2*t)
+        c.y=c.y+(yr-c.y)*w; n+=1
+    me.update(); log('rimfill',kname,'verts',n)
+_rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,1.40,2.80)
+_rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,1.40,2.80)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
