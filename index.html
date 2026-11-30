@@ -184,7 +184,7 @@ function applyChrome(m){
   m.metalness = 1; m.roughness = 0.22; m.envMap = CHROME_ENV; m.envMapIntensity = 1.1; m.color.set('#e3e8ee'); m.needsUpdate = true;
 }
 /* tekstur dasar abu-abu agar warna bawaan (tint) sama dengan halaman edit */
-const tintTexP = new Promise(res => new THREE.TextureLoader().load('assets/textures/leather-tint-base.webp?v=20261127c', tx => { tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; res(tx); }, undefined, () => res(null)));
+const tintTexP = new Promise(res => new THREE.TextureLoader().load('assets/textures/leather-tint-base.webp?v=20261130a', tx => { tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; res(tx); }, undefined, () => res(null)));
 function getBaseModel(file, stripMaterials){
   if (sharedModels[file]) return sharedModels[file].promise;
   const isGltf = /\.(glb|gltf)$/i.test(file);

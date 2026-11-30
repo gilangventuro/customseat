@@ -59,7 +59,7 @@ for c in range(3):
     from scipy.ndimage import binary_erosion
     core=binary_erosion(sel,iterations=6) if NOSTITCH else sel   # tanpa jahitan: serat halus hanya di inti panel, tepi alur rata (tak ada garis sisa)
     hp=np.where(core,L-low,0); sd=hp[core].std()+1e-6; hp=np.clip(hp/sd,-2.5,2.5)
-    tint+=np.where(C==c,LEVEL+0.035*hp,0)
+    tint+=np.where(C==c,LEVEL+0.0*hp,0)
 tint=tint+(1.0-tint)*np.clip(Sf*2.4,0,1)
 tint=np.clip(tint,0.5,1.0)
 if NOSTITCH:   # buang bintik/garis terang sisa: median halus + batas atas rendah (tak ada yang lebih terang dari kulit)
