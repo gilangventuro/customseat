@@ -340,23 +340,29 @@ def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     log('deepen',kname,int((dep>1e-5).sum()),float(dep.max()))
 _deepen('Kursi_Kiri',-1.40,0.02,2.10,3.2)
 _deepen('Kursi_Kanan',0.02,1.45,2.10,3.2)
-def _groove_back(kname,x0,x1,z0,IT=2,A=1.6,CAP=0.004):
-    # alur jahitan di kulit belakang sandaran (hanya permukaan belakang yang benar2 di belakang, y>-0.25) dipertegas; bagian depan tidak disentuh
+def _groove_back(kname,x0,x1,z0,IT=2,A=2.0,CAP=0.005):
+    # alur jahitan di kulit belakang sandaran dipertegas. Titik belakang = sinar ke +y tidak mengenai kulit lain (tak bergantung arah normal/winding); bagian depan tidak disentuh
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
     o=bpy.data.objects[kname]; me=o.data; NV=len(me.vertices)
     co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
     nv=np.zeros(NV*3); me.vertices.foreach_get('normal',nv); nv=nv.reshape(-1,3)
     ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
-    u=np.clip((nv[:,1]-0.6)/0.2,0,1); w=u*u*(3-2*u)
-    w=w*np.clip((co[:,1]+0.25)/0.05,0,1)*np.clip((co[:,2]-z0)/0.2,0,1)*((co[:,0]>=x0)&(co[:,0]<x1))
+    nv=nv*np.where(nv[:,1:2]<0,-1.0,1.0)   # arah luar belakang (+y)
+    u=np.clip((nv[:,1]-0.65)/0.15,0,1); w=u*u*(3-2*u)
+    w=w*np.clip((co[:,2]-z0)/0.15,0,1)*((co[:,0]>=x0)&(co[:,0]<x1))
+    _dg=bpy.context.evaluated_depsgraph_get(); _bv=BVHTree.FromObject(o.evaluated_get(_dg),_dg)
+    for k_ in np.nonzero(w>0)[0]:
+        if _bv.ray_cast(Vector(co[k_]+Vector((0,0.004,0))),Vector((0,1,0)))[0] is not None: w[k_]=0
     cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1
     b=co.copy()
     for _ in range(IT):
         ns=np.zeros_like(b); np.add.at(ns,ed[:,0],b[ed[:,1]]); np.add.at(ns,ed[:,1],b[ed[:,0]])
         b=np.where((w>0)[:,None],ns/cnt[:,None],b)
     d=np.einsum('ij,ij->i',b-co,nv); gr=np.clip(d,0,CAP)*A*w
-    me.vertices.foreach_set('co',(co-nv*gr[:,None]).ravel()); me.update(); log('groove_back',kname,int((gr>1e-5).sum()))
-_groove_back('Kursi_Kiri',-1.40,0.02,1.6)
-_groove_back('Kursi_Kanan',0.02,1.45,1.6)
+    me.vertices.foreach_set('co',(co-nv*gr[:,None]).ravel()); me.update(); log('groove_back',kname,int((w>0).sum()),int((gr>1e-5).sum()))
+_groove_back('Kursi_Kiri',-1.40,0.02,2.2)
+_groove_back('Kursi_Kanan',0.02,1.45,2.2)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
