@@ -231,6 +231,22 @@ for side in ('Kiri','Kanan'):
     d.data.materials.clear(); d.data.materials.append(blk)
     for u in list(d.data.uv_layers): d.data.uv_layers.remove(u)
     wd=W(d); wd[:,1]+=0.0; wd[:,1]-=float(os.environ.get('ALAS_DY','0.006')); setW(d,wd); keep.append(d)
+# ---- rapikan duri/serpihan kulit scan di sudut tepi cangkang sandaran (sisi +x tiap kursi, z~1.6-1.95) yang menembus & menutupi tepi cangkang
+def _despike(name,x0,x1,z0,z1,it=25):
+    o=bpy.data.objects[name]; bm=bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()
+    sel=[v for v in bm.verts if x0<=v.co.x<=x1 and z0<=v.co.z<=z1 and -0.75<=v.co.y<=-0.02]
+    log('despike',name,len(sel))
+    for _ in range(it):
+        new={}
+        for v in sel:
+            ns=[e.other_vert(v).co for e in v.link_edges]
+            if ns:
+                a=sum(ns,type(v.co)((0,0,0)))/len(ns)
+                tx=min(1,(v.co.x-x0)/0.02,(x1-v.co.x)/0.02); tz=min(1,(v.co.z-z0)/0.04,(z1-v.co.z)/0.04); w=max(0,min(tx,tz))*0.6
+                new[v]=v.co*(1-w)+a*w
+        for v,c in new.items(): v.co=c
+    bm.to_mesh(o.data); bm.free()
+_despike('Kursi_Kiri',-0.22,0.0,1.58,1.96); _despike('Kursi_Kanan',1.12,1.40,1.58,1.96)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
