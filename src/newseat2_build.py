@@ -248,7 +248,7 @@ def _despike(name,x0,x1,z0,z1,it=25):
     bm.to_mesh(o.data); bm.free()
 _despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
 # ---- cekungan kulit di sekeliling tepi atas/samping cangkang sandaran: kulit di luar kontur cangkang ditarik rata ke bibir cangkang
-def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.07,SINK=0.006,ST=0.005):
+def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.006,ST=0.005,SMR=0.14,SMIT=40):
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector, kdtree
     dg=bpy.context.evaluated_depsgraph_get()
@@ -266,6 +266,20 @@ def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.07,SINK=0.006,ST=0.005):
     for n,(i,j) in enumerate(zip(bi,bj)): kd.insert((xs[j],zs[i],0),n)
     kd.balance()
     o=bpy.data.objects[kname]; me=o.data; n=0
+    # (1) haluskan tonjolan/lengkungan kulit di pita sekitar tepi cangkang (di luar kontur): Laplacian berbobot, bagian di bawah cangkang tetap sebagai jangkar
+    NV=len(me.vertices); co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    wv=np.zeros(NV)
+    for k_ in np.nonzero((co[:,0]>=x0)&(co[:,0]<x1)&(co[:,2]>=z0)&(co[:,2]<z1))[0]:
+        c=co[k_]; i=int(round((c[2]-z0)/ST)); j=int(round((c[0]-x0)/ST))
+        if i<0 or j<0 or i>=len(zs) or j>=len(xs) or M[i,j]: continue
+        d=kd.find((c[0],c[2],0))[2]
+        if d<=SMR: t=d/SMR; wv[k_]=1-t*t*(3-2*t) if d>0.02 else 1.0
+    cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1
+    for _ in range(SMIT):
+        ns=np.zeros_like(co); np.add.at(ns,ed[:,0],co[ed[:,1]]); np.add.at(ns,ed[:,1],co[ed[:,0]])
+        co=co+(wv*0.5)[:,None]*(ns/cnt[:,None]-co)
+    me.vertices.foreach_set('co',co.ravel()); me.update(); log('rimfill haluskan',kname,int((wv>0).sum()))
     for v in me.vertices:
         c=v.co
         if not (x0<=c.x<x1 and z0<=c.z<z1): continue
