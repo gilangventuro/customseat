@@ -395,8 +395,8 @@ const PARTS3D = [
 ];
 /* material mesh lantai/backdrop bawaan file export — tidak ada pada model ini */
 const STRIP_MATERIALS = [];
-/* warna bawaan kursi: kulit utama tan, motif pasir/beige, list aksen putih mutiara, handle & cup holder hitam */
-const DEFAULT_COLORS = {main:'#b27b4c', pattern:'#cbb994', accent:'#f1efea', handle:'#1b1c1f', cupholder:'#1b1c1f'};
+/* warna bawaan kursi: kulit utama tan/karamel, motif berlian coklat karat, list aksen putih, handle coklat karat, cup holder oranye */
+const DEFAULT_COLORS = {main:'#bb8450', pattern:'#b4552a', accent:'#f6f4ef', handle:'#c0592a', cupholder:'#f07a24'};
 
 const allPal = [...LEATHER];
 const nameOf = (hex, pal) => { if(!hex) return 'Warna asli'; const f=(pal||[]).find(p=>p[1]===hex.toLowerCase())||allPal.find(p=>p[1]===hex.toLowerCase()); return f?f[0]:'Custom'; };
