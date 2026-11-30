@@ -258,7 +258,7 @@ def _despike(name,x0,x1,z0,z1,it=25):
                 new[v]=v.co*(1-w)+a*w
         for v,c in new.items(): v.co=c
     bm.to_mesh(o.data); bm.free()
-if not RAW: _despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
+_despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
 # ---- cekungan kulit di sekeliling tepi atas/samping cangkang sandaran: kulit di luar kontur cangkang ditarik rata ke bibir cangkang
 def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR=0.14,SMIT=40,NR=0.26,NIT=300):
     from mathutils.bvhtree import BVHTree
