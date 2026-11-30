@@ -248,7 +248,7 @@ def _despike(name,x0,x1,z0,z1,it=25):
     bm.to_mesh(o.data); bm.free()
 _despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
 # ---- cekungan kulit di sekeliling tepi atas/samping cangkang sandaran: kulit di luar kontur cangkang ditarik rata ke bibir cangkang
-def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR=0.14,SMIT=40,NR=0.24,NIT=250):
+def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR=0.14,SMIT=40,NR=0.32,NIT=300):
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector, kdtree
     dg=bpy.context.evaluated_depsgraph_get()
@@ -286,6 +286,7 @@ def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR
         i=int(round((c.z-z0)/ST)); j=int(round((c.x-x0)/ST))
         if i<0 or j<0 or i>=len(zs) or j>=len(xs): continue
         ins=bool(M[i,j])
+        if ins and c.y>Y[i,j]-0.004: c.y=Y[i,j]-0.004; n+=1   # serpihan kulit yang menembus/menonjol keluar permukaan cangkang ditekan ke bawah
         co,idx,d=kd.find((c.x,c.z,0))
         if d>(0.06 if ins else R): continue
         yr=Y[bi[idx],bj[idx]]-SINK
