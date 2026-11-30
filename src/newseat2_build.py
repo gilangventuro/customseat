@@ -248,7 +248,7 @@ def _despike(name,x0,x1,z0,z1,it=25):
     bm.to_mesh(o.data); bm.free()
 _despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
 # ---- cekungan kulit di sekeliling tepi atas/samping cangkang sandaran: kulit di luar kontur cangkang ditarik rata ke bibir cangkang
-def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR=0.14,SMIT=40,NR=0.32,NIT=300):
+def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR=0.14,SMIT=40,NR=0.26,NIT=300):
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector, kdtree
     dg=bpy.context.evaluated_depsgraph_get()
@@ -303,7 +303,7 @@ def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR
         c=co[k_]; i=int(round((c[2]-z0)/ST)); j=int(round((c[0]-x0)/ST))
         if i<0 or j<0 or i>=len(zs) or j>=len(xs) or M[i,j]: continue
         d=kd.find((c[0],c[2],0))[2]
-        if d<=NR: t=d/NR; wn[k_]=1-t*t*(3-2*t) if d>0.02 else 1.0
+        if d<=NR: t=d/NR; wn[k_]=(1-t*t*(3-2*t) if d>0.02 else 1.0)*float(np.clip((2.36-c[2])/0.08,0,1))   # di atas bibir cangkang (z>2.36) tidak diubah: garis jahitan tepi harus tetap tampak
     cnt=np.bincount(ed.ravel(),minlength=len(co)).astype(float); cnt[cnt==0]=1
     for _ in range(NIT):
         ns=np.zeros_like(nm); np.add.at(ns,ed[:,0],nm[ed[:,1]]); np.add.at(ns,ed[:,1],nm[ed[:,0]])
