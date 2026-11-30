@@ -831,7 +831,7 @@ loader.load('assets/twin-seat-meshy.glb?v=20261130p',
        bisa "dipaksa" OrbitControls keluar dari far-plane dan kursi jadi tak
        terlihat sama sekali (canvas hitam padahal model sudah ter-load). */
     /* gerak dibatasi: hanya berputar. Zoom-in maksimal, putaran atas & bawah dikunci (sesuai acuan user), geser dimatikan */
-    controls.minDistance = dist * 0.8;
+    controls.minDistance = dist * 0.95;
     controls.maxDistance = dist * 1.4;
     controls.minPolarAngle = THREE.MathUtils.degToRad(45);   /* batas atas (kamera paling tinggi) */
     controls.maxPolarAngle = THREE.MathUtils.degToRad(84);   /* batas bawah (kamera paling rendah) */
