@@ -350,7 +350,7 @@ def _groove_back(kname,x0,x1,z0,IT=2,A=2.0,CAP=0.005):
     ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
     nv=nv*np.where(nv[:,1:2]<0,-1.0,1.0)   # arah luar belakang (+y)
     u=np.clip((nv[:,1]-0.65)/0.15,0,1); w=u*u*(3-2*u)
-    w=w*np.clip((co[:,2]-z0)/0.15,0,1)*((co[:,0]>=x0)&(co[:,0]<x1))
+    w=w*np.clip((co[:,2]-z0)/0.25,0,1)*((co[:,0]>=x0)&(co[:,0]<x1))
     _dg=bpy.context.evaluated_depsgraph_get(); _bv=BVHTree.FromObject(o.evaluated_get(_dg),_dg)
     for k_ in np.nonzero(w>0)[0]:
         if _bv.ray_cast(Vector(co[k_]+Vector((0,0.004,0))),Vector((0,1,0)))[0] is not None: w[k_]=0
@@ -360,9 +360,28 @@ def _groove_back(kname,x0,x1,z0,IT=2,A=2.0,CAP=0.005):
         ns=np.zeros_like(b); np.add.at(ns,ed[:,0],b[ed[:,1]]); np.add.at(ns,ed[:,1],b[ed[:,0]])
         b=np.where((w>0)[:,None],ns/cnt[:,None],b)
     d=np.einsum('ij,ij->i',b-co,nv); gr=np.clip(d,0,CAP)*A*w
-    me.vertices.foreach_set('co',(co-nv*gr[:,None]).ravel()); me.update(); log('groove_back',kname,int((w>0).sum()),int((gr>1e-5).sum()))
-_groove_back('Kursi_Kiri',-1.40,0.02,2.2)
-_groove_back('Kursi_Kanan',0.02,1.45,2.2)
+    # cekungan/gelombang lebar di kulit belakang atas dihaluskan (Laplacian skala besar), alur jahitan sempit dipasang lagi sesudahnya
+    for _ in range(3):   # kedalaman alur dirata-ratakan sepanjang garis supaya tidak bergerigi
+        ns=np.zeros_like(gr); np.add.at(ns,ed[:,0],gr[ed[:,1]]); np.add.at(ns,ed[:,1],gr[ed[:,0]])
+        gr=0.5*gr+0.5*ns/cnt
+    co2=co.copy(); ws=np.clip(w*1.0,0,1)
+    for _ in range(70):
+        ns=np.zeros_like(co2); np.add.at(ns,ed[:,0],co2[ed[:,1]]); np.add.at(ns,ed[:,1],co2[ed[:,0]])
+        co2=co2+(ws*0.5)[:,None]*(ns/cnt[:,None]-co2)
+    me.vertices.foreach_set('co',(co2-nv*gr[:,None]).ravel()); me.update()
+    # normal per-loop di area ini diganti normal geometri yang dihaluskan (loop lain tak diubah, tepi tajam tetap)
+    gv=np.zeros(NV*3); me.vertices.foreach_get('normal',gv); gv=gv.reshape(-1,3)
+    gm=np.clip(d/0.0008,0,1); wn=ws*(1-gm)
+    for _ in range(60):
+        ns=np.zeros_like(gv); np.add.at(ns,ed[:,0],gv[ed[:,1]]); np.add.at(ns,ed[:,1],gv[ed[:,0]])
+        gv=gv+(wn*0.6)[:,None]*(ns/cnt[:,None]-gv); gv/=np.maximum(np.linalg.norm(gv,axis=1,keepdims=True),1e-9)
+    lv=np.zeros(len(me.loops),dtype=np.int64); me.loops.foreach_get('vertex_index',lv)
+    cn=np.zeros(len(me.loops)*3); me.corner_normals.foreach_get('vector',cn); cn=cn.reshape(-1,3)
+    wl=wn[lv][:,None]; nn=cn*(1-wl)+gv[lv]*wl; nn/=np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-9)
+    me.normals_split_custom_set([tuple(v) for v in nn])
+    log('groove_back',kname,int((w>0).sum()),int((gr>1e-5).sum()))
+_groove_back('Kursi_Kiri',-1.40,0.02,2.0)
+_groove_back('Kursi_Kanan',0.02,1.45,2.0)
 # ---- kulit belakang sandaran: tanpa peta normal (butir kulit di UV scan bagian belakang tampak bergelombang di web; di Blender halus)
 def _backmats():
     out=[]
