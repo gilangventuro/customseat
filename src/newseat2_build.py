@@ -363,6 +363,31 @@ def _groove_back(kname,x0,x1,z0,IT=2,A=2.0,CAP=0.005):
     me.vertices.foreach_set('co',(co-nv*gr[:,None]).ravel()); me.update(); log('groove_back',kname,int((w>0).sum()),int((gr>1e-5).sum()))
 _groove_back('Kursi_Kiri',-1.40,0.02,2.2)
 _groove_back('Kursi_Kanan',0.02,1.45,2.2)
+# ---- kulit belakang sandaran: tanpa peta normal (butir kulit di UV scan bagian belakang tampak bergelombang di web; di Blender halus)
+def _backmats():
+    out=[]
+    for nm in ('leather_main','leather_pattern','leather_accent'):
+        m=LM[nm].copy(); m.name=nm+'__back'
+        nt=m.node_tree
+        for n in [n for n in nt.nodes if n.type in ('NORMAL_MAP',)]: nt.nodes.remove(n)
+        for n in [n for n in nt.nodes if n.type=='TEX_IMAGE' and n.image is nrm]: nt.nodes.remove(n)
+        out.append(m)
+    return out
+BM=_backmats()
+def _smooth_rear(kname,z0=1.3):
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    o=bpy.data.objects[kname]; me=o.data; n=len(me.polygons)
+    for m in BM: me.materials.append(m)
+    c=np.zeros(n*3); me.polygons.foreach_get('center',c); c=c.reshape(-1,3)
+    nz=np.zeros(n*3); me.polygons.foreach_get('normal',nz); nz=nz.reshape(-1,3)
+    mi=np.zeros(n,dtype=np.int32); me.polygons.foreach_get('material_index',mi)
+    dg=bpy.context.evaluated_depsgraph_get(); bv=BVHTree.FromObject(o.evaluated_get(dg),dg)
+    cand=np.nonzero((np.abs(nz[:,1])>0.35)&(c[:,2]>z0))[0]; k=0
+    for i in cand:
+        if bv.ray_cast(Vector(c[i])+Vector((0,0.004,0)),Vector((0,1,0)))[0] is None: mi[i]+=3; k+=1
+    me.polygons.foreach_set('material_index',mi); me.update(); log('belakang tanpa normal map',kname,k)
+_smooth_rear('Kursi_Kiri'); _smooth_rear('Kursi_Kanan')
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
@@ -371,4 +396,9 @@ for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remov
 log('objek akhir',len(bpy.data.objects),'face',sum(len(o.data.polygons) for o in bpy.data.objects))
 bpy.ops.export_scene.gltf(filepath=OUT,export_format='GLB',export_draco_mesh_compression_enable=True,
     export_draco_mesh_compression_level=6,export_materials='EXPORT',export_image_format='AUTO')
+# nama bahan belakang dikembalikan ke nama kanonik (situs mewarnai berdasarkan nama bahan; nama ganda diperbolehkan di glTF)
+import struct
+_b=open(OUT,'rb').read(); _jl,_jt=struct.unpack('<II',_b[12:20]); _js=_b[20:20+_jl].decode('utf-8').replace('__back','')
+_jb=_js.encode('utf-8'); _jb+=b' '*((-len(_jb))%4)
+open(OUT,'wb').write(_b[:8]+struct.pack('<I',12+8+len(_jb)+(len(_b)-20-_jl))+struct.pack('<II',len(_jb),_jt)+_jb+_b[20+_jl:])
 log('DONE',OUT,os.path.getsize(OUT)/1e6)
