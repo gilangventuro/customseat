@@ -24,6 +24,7 @@ for b in ('Sandaran_Belakang_Kiri_02','Handle_Kiri_00','Cupholder_Kiri_00'):
     for suf,side in (('.003','Kiri'),('.004','Kanan')):
         if b+suf in canon: canon[b+suf]=b.replace('Kiri',side)
 canon['Handrest_Tengah_05.002']='Handrest_Kanan_Tutup'   # tutup engsel armrest kanan luar (sebelumnya dibuang -> tampak berlubang)
+canon['Footrest_Kiri_Bantalan.001']='Footrest_Kanan_Bantalan'; canon['Footrest_Kiri_Bantalan.002']='Footrest_Kiri_Bantalan'   # file baru: dua bantalan legrest (x>0 = kanan)
 canon['Mesh_0.001']='Kursi_Kiri'; canon['Mesh_0.003']='Kursi_Kanan'
 log('objek model',len(canon))
 # bahan bersufiks (.003/.004...) digabung ke satu bahan kanonik; dua kayu berbeda tetap dua
