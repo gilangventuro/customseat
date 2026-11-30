@@ -317,7 +317,8 @@ def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     co=np.zeros(len(me.vertices)*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
     nm=np.zeros(len(me.vertices)*3); me.vertices.foreach_get('normal',nm); nm=nm.reshape(-1,3)
     ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
-    sel=(co[:,0]>=x0)&(co[:,0]<x1)&(co[:,2]>=z0)&(co[:,2]<z1)&(np.abs(nm[:,1])>0.55)
+    sel=(co[:,0]>=x0)&(co[:,0]<x1)&(co[:,2]>=z0)&(co[:,2]<z1)
+    wy=np.clip((np.abs(nm[:,1])-0.72)/0.15,0,1); wy=wy*wy*(3-2*wy); sel=sel&(wy>0)
     wz=np.clip((co[:,2]-z0)/0.08,0,1)*np.clip((z1-co[:,2])/0.08,0,1); wz=wz*wz*(3-2*wz)
     cnt=np.bincount(ed.ravel(),minlength=len(co)).astype(float); cnt[cnt==0]=1
     b=co.copy()
@@ -325,7 +326,7 @@ def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
         ns=np.zeros_like(b); np.add.at(ns,ed[:,0],b[ed[:,1]]); np.add.at(ns,ed[:,1],b[ed[:,0]])
         b=np.where(sel[:,None],ns/cnt[:,None],b)
     d=np.einsum('ij,ij->i',b-co,nm)
-    dep=np.clip(d,0,CAP)*A*sel*wz
+    dep=np.clip(d,0,CAP)*A*sel*wz*wy
     new=co-nm*dep[:,None]
     me.vertices.foreach_set('co',new.ravel()); me.update()
     log('deepen',kname,int((dep>1e-5).sum()),float(dep.max()))
