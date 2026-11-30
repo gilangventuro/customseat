@@ -119,6 +119,13 @@ for k in ('Mesh_0.001','Mesh_0.003'):
                     changed+=1
         log('pulau kecil dilebur',changed)
         if not changed: break
+    # permukaan atas dudukan bagian belakang (di bawah tepi cangkang) ikut warna motif berlian, sampai batas bawah
+    _cc=np.zeros(n1*3); me.polygons.foreach_get('center',_cc); _cc=_cc.reshape(-1,3)
+    _nn=np.zeros(n1*3); me.polygons.foreach_get('normal',_nn); _nn=_nn.reshape(-1,3)
+    _px=np.array([_cc[:,0].min(),_cc[:,0].max()]); _sg=1 if _cc[:,0].mean()>0 else -1
+    _lo,_hi=(_px[0]+0.12,_px[1]-0.10) if _sg>0 else (_px[0]+0.10,_px[1]-0.12)
+    _rm=(fc==0)&(_nn[:,2]>0.45)&(_cc[:,1]>-1.1)&(_cc[:,2]>0.8)&(_cc[:,2]<1.02)&(_cc[:,0]>_lo)&(_cc[:,0]<_hi)
+    fc[_rm]=1; log('dudukan belakang -> motif',int(_rm.sum()))
     me.materials.clear()
     for nm in ('leather_main','leather_pattern','leather_accent'): me.materials.append(LM[nm])
     me.polygons.foreach_set('material_index',fc)
