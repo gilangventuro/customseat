@@ -303,7 +303,7 @@ def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR
         c=co[k_]; i=int(round((c[2]-z0)/ST)); j=int(round((c[0]-x0)/ST))
         if i<0 or j<0 or i>=len(zs) or j>=len(xs) or M[i,j]: continue
         d=kd.find((c[0],c[2],0))[2]
-        if d<=NR: t=d/NR; wn[k_]=(1-t*t*(3-2*t) if d>0.02 else 1.0)*float(np.clip((2.36-c[2])/0.08,0,1))   # di atas bibir cangkang (z>2.36) tidak diubah: garis jahitan tepi harus tetap tampak
+        if d<=NR: t=d/NR; wn[k_]=(1-t*t*(3-2*t) if d>0.02 else 1.0)*(lambda u:u*u*(3-2*u))(float(np.clip((2.36-c[2])/0.16,0,1)))   # di atas bibir cangkang (z>2.36) tidak diubah: garis jahitan tepi harus tetap tampak
     cnt=np.bincount(ed.ravel(),minlength=len(co)).astype(float); cnt[cnt==0]=1
     for _ in range(NIT):
         ns=np.zeros_like(nm); np.add.at(ns,ed[:,0],nm[ed[:,1]]); np.add.at(ns,ed[:,1],nm[ed[:,0]])
