@@ -340,28 +340,23 @@ def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     log('deepen',kname,int((dep>1e-5).sum()),float(dep.max()))
 _deepen('Kursi_Kiri',-1.40,0.02,2.10,3.2)
 _deepen('Kursi_Kanan',0.02,1.45,2.10,3.2)
-def _smooth_back(kname,x0,x1,z0,IT=40,NIT=120):
-    # kulit belakang sandaran (menghadap +y, di sekeliling cangkang hitam) dihaluskan: posisi (Laplacian) + normal, supaya tidak penyok-penyok
+def _groove_back(kname,x0,x1,z0,IT=2,A=1.6,CAP=0.004):
+    # alur jahitan di kulit belakang sandaran (hanya permukaan belakang yang benar2 di belakang, y>-0.25) dipertegas; bagian depan tidak disentuh
     o=bpy.data.objects[kname]; me=o.data; NV=len(me.vertices)
     co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
     nv=np.zeros(NV*3); me.vertices.foreach_get('normal',nv); nv=nv.reshape(-1,3)
     ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
-    lv=np.zeros(len(me.loops),dtype=np.int64); me.loops.foreach_get('vertex_index',lv)
-    cn=np.zeros(len(me.loops)*3); me.corner_normals.foreach_get('vector',cn); cn=cn.reshape(-1,3)
-    nm=np.zeros((NV,3)); np.add.at(nm,lv,cn); nm/=np.maximum(np.linalg.norm(nm,axis=1,keepdims=True),1e-9)
-    u=np.clip((nv[:,1]-0.35)/0.3,0,1); w=u*u*(3-2*u)
-    zf=np.clip((co[:,2]-z0)/0.25,0,1); w=w*zf*zf*(3-2*zf)*((co[:,0]>=x0)&(co[:,0]<x1))
+    u=np.clip((nv[:,1]-0.6)/0.2,0,1); w=u*u*(3-2*u)
+    w=w*np.clip((co[:,1]+0.25)/0.05,0,1)*np.clip((co[:,2]-z0)/0.2,0,1)*((co[:,0]>=x0)&(co[:,0]<x1))
     cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1
+    b=co.copy()
     for _ in range(IT):
-        ns=np.zeros_like(co); np.add.at(ns,ed[:,0],co[ed[:,1]]); np.add.at(ns,ed[:,1],co[ed[:,0]])
-        co=co+(w*0.5)[:,None]*(ns/cnt[:,None]-co)
-    me.vertices.foreach_set('co',co.ravel()); me.update()
-    for _ in range(NIT):
-        ns=np.zeros_like(nm); np.add.at(ns,ed[:,0],nm[ed[:,1]]); np.add.at(ns,ed[:,1],nm[ed[:,0]])
-        nm=nm+(w*0.6)[:,None]*(ns/cnt[:,None]-nm); nm/=np.maximum(np.linalg.norm(nm,axis=1,keepdims=True),1e-9)
-    me.normals_split_custom_set_from_vertices([tuple(v) for v in nm]); log('smooth_back',kname,int((w>0.01).sum()))
-_smooth_back('Kursi_Kiri',-1.40,0.02,1.6)
-_smooth_back('Kursi_Kanan',0.02,1.45,1.6)
+        ns=np.zeros_like(b); np.add.at(ns,ed[:,0],b[ed[:,1]]); np.add.at(ns,ed[:,1],b[ed[:,0]])
+        b=np.where((w>0)[:,None],ns/cnt[:,None],b)
+    d=np.einsum('ij,ij->i',b-co,nv); gr=np.clip(d,0,CAP)*A*w
+    me.vertices.foreach_set('co',(co-nv*gr[:,None]).ravel()); me.update(); log('groove_back',kname,int((gr>1e-5).sum()))
+_groove_back('Kursi_Kiri',-1.40,0.02,1.6)
+_groove_back('Kursi_Kanan',0.02,1.45,1.6)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
