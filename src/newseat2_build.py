@@ -248,7 +248,7 @@ def _despike(name,x0,x1,z0,z1,it=25):
     bm.to_mesh(o.data); bm.free()
 _despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
 # ---- cekungan kulit di sekeliling tepi atas/samping cangkang sandaran: kulit di luar kontur cangkang ditarik rata ke bibir cangkang
-def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.006,ST=0.005,SMR=0.14,SMIT=40):
+def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.006,ST=0.005,SMR=0.14,SMIT=40,NR=0.24,NIT=250):
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector, kdtree
     dg=bpy.context.evaluated_depsgraph_get()
@@ -293,6 +293,21 @@ def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.006,ST=0.005,SMR
         t=d/R; w=1.0 if ins else 1-t*t*(3-2*t)
         c.y=c.y+(yr-c.y)*w; n+=1
     me.update(); log('rimfill',kname,'verts',n)
+    # (3) normal permukaan dihaluskan di pita tepi cangkang (kerutan hasil scan tak lagi tampak sebagai pita-pita bayangan); geometri tidak diubah
+    co=np.zeros(len(me.vertices)*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    nm=np.zeros(len(me.vertices)*3); me.vertices.foreach_get('normal',nm); nm=nm.reshape(-1,3).copy()
+    wn=np.zeros(len(co))
+    for k_ in np.nonzero((co[:,0]>=x0)&(co[:,0]<x1)&(co[:,2]>=z0)&(co[:,2]<z1))[0]:
+        c=co[k_]; i=int(round((c[2]-z0)/ST)); j=int(round((c[0]-x0)/ST))
+        if i<0 or j<0 or i>=len(zs) or j>=len(xs) or M[i,j]: continue
+        d=kd.find((c[0],c[2],0))[2]
+        if d<=NR: t=d/NR; wn[k_]=1-t*t*(3-2*t) if d>0.02 else 1.0
+    cnt=np.bincount(ed.ravel(),minlength=len(co)).astype(float); cnt[cnt==0]=1
+    for _ in range(NIT):
+        ns=np.zeros_like(nm); np.add.at(ns,ed[:,0],nm[ed[:,1]]); np.add.at(ns,ed[:,1],nm[ed[:,0]])
+        nm=nm+(wn*0.6)[:,None]*(ns/cnt[:,None]-nm); nm/=np.maximum(np.linalg.norm(nm,axis=1,keepdims=True),1e-9)
+    me.normals_split_custom_set_from_vertices([tuple(v) for v in nm]); log('rimfill normal dihaluskan',kname,int((wn>0).sum()))
 _rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,1.40,2.80)
 _rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,1.40,2.80)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
