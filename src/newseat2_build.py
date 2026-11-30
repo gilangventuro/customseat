@@ -309,8 +309,8 @@ def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR
         ns=np.zeros_like(nm); np.add.at(ns,ed[:,0],nm[ed[:,1]]); np.add.at(ns,ed[:,1],nm[ed[:,0]])
         nm=nm+(wn*0.6)[:,None]*(ns/cnt[:,None]-nm); nm/=np.maximum(np.linalg.norm(nm,axis=1,keepdims=True),1e-9)
     me.normals_split_custom_set_from_vertices([tuple(v) for v in nm]); log('rimfill normal dihaluskan',kname,int((wn>0).sum()))
-_rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,1.40,2.80)
-_rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,1.40,2.80)
+_rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,2.80)
+_rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
