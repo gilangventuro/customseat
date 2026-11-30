@@ -311,6 +311,26 @@ def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR
     me.normals_split_custom_set_from_vertices([tuple(v) for v in nm]); log('rimfill normal dihaluskan',kname,int((wn>0).sum()))
 _rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,2.80)
 _rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80)
+def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
+    # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
+    o=bpy.data.objects[kname]; me=o.data
+    co=np.zeros(len(me.vertices)*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    nm=np.zeros(len(me.vertices)*3); me.vertices.foreach_get('normal',nm); nm=nm.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    sel=(co[:,0]>=x0)&(co[:,0]<x1)&(co[:,2]>=z0)&(co[:,2]<z1)&(np.abs(nm[:,1])>0.55)
+    wz=np.clip((co[:,2]-z0)/0.08,0,1)*np.clip((z1-co[:,2])/0.08,0,1); wz=wz*wz*(3-2*wz)
+    cnt=np.bincount(ed.ravel(),minlength=len(co)).astype(float); cnt[cnt==0]=1
+    b=co.copy()
+    for _ in range(IT):
+        ns=np.zeros_like(b); np.add.at(ns,ed[:,0],b[ed[:,1]]); np.add.at(ns,ed[:,1],b[ed[:,0]])
+        b=np.where(sel[:,None],ns/cnt[:,None],b)
+    d=np.einsum('ij,ij->i',b-co,nm)
+    dep=np.clip(d,0,CAP)*A*sel*wz
+    new=co-nm*dep[:,None]
+    me.vertices.foreach_set('co',new.ravel()); me.update()
+    log('deepen',kname,int((dep>1e-5).sum()),float(dep.max()))
+_deepen('Kursi_Kiri',-1.40,0.02,2.10,3.2)
+_deepen('Kursi_Kanan',0.02,1.45,2.10,3.2)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
