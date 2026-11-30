@@ -222,8 +222,8 @@ def slab(name,x0,x1,y0,y1,z0,z1):
     o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); me.materials.append(blk)
     for p in me.polygons: p.use_smooth=True
     keep.append(o)
-slab('Rangka_Dudukan_Kiri',-1.145,-0.045,-1.80,-0.76,0.571,0.60)
-slab('Rangka_Dudukan_Kanan',0.215,1.235,-1.80,-0.76,0.571,0.60)
+# (dihapus atas permintaan user: kotak pelat di bawah kursi) slab('Rangka_Dudukan_Kiri',-1.145,-0.045,-1.80,-0.76,0.571,0.60)
+# slab('Rangka_Dudukan_Kanan',0.215,1.235,-1.80,-0.76,0.571,0.60)
 # alas hitam tepat di belakang jaring (seukuran jaring): menutupi dudukan bulat di sudut-sudutnya; cangkang tetap seperti file Blender
 for side in ('Kiri','Kanan'):
     nt=bpy.data.objects['Jaring_%s_Net'%side]
