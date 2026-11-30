@@ -246,7 +246,7 @@ def _despike(name,x0,x1,z0,z1,it=25):
                 new[v]=v.co*(1-w)+a*w
         for v,c in new.items(): v.co=c
     bm.to_mesh(o.data); bm.free()
-_despike('Kursi_Kiri',-0.22,0.0,1.58,1.96); _despike('Kursi_Kanan',1.12,1.40,1.58,1.96)
+_despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
