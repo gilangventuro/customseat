@@ -4,6 +4,7 @@ import bpy,bmesh,numpy as np,json,math,sys,re,os
 P='C:/Users/LENOVO LOQ/Projects/alldila-jok-simulator/'
 OUT=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else P+'_tmp_new2.glb'
 DX=0.0; DEC=float(os.environ.get('DEC','0.5'))
+RAW=os.environ.get('RAW','1')=='1'   # kursi (dudukan+sandaran) persis dari file Blender: tanpa decimate/perbaikan otomatis
 def log(*a): print(*a,flush=True)
 bpy.ops.wm.open_mainfile(filepath=P+'SEATS ALLDILA UPDATE 2.blend')
 for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remove(m)
@@ -87,45 +88,48 @@ for k in ('Mesh_0.001','Mesh_0.003'):
     # kelas per-face = 3 material yang dipisah user di Blender (Master kursi / Bahan / List -> main / pattern / accent)
     mi0=np.zeros(n0,dtype=np.int32); o.data.polygons.foreach_get('material_index',mi0)
     c0=np.zeros(n0*3); o.data.polygons.foreach_get('center',c0); c0=c0.reshape(-1,3)
-    md=o.modifiers.new('dec','DECIMATE'); md.ratio=DEC; md.delimit={'UV'}
-    bpy.ops.object.modifier_apply(modifier='dec')
+    if not RAW:
+        md=o.modifiers.new('dec','DECIMATE'); md.ratio=DEC; md.delimit={'UV'}
+        bpy.ops.object.modifier_apply(modifier='dec')
     me=o.data
     while len(me.color_attributes): me.color_attributes.remove(me.color_attributes[0])
     n1=len(me.polygons); c1=np.zeros(n1*3); me.polygons.foreach_get('center',c1); c1=c1.reshape(-1,3)
-    kd=kdtree.KDTree(n0)
-    for i in range(n0): kd.insert(c0[i],i)
-    kd.balance()
-    fc=np.array([mi0[kd.find(c1[i])[1]] for i in range(n1)],dtype=np.int32)
-    # buang pulau kecil (face nyasar berbeda material di tengah panel): komponen < MINF face dilebur ke kelas mayoritas yang mengelilinginya
-    _bm=bmesh.new(); _bm.from_mesh(me); _bm.faces.ensure_lookup_table()
-    adj=[[f2.index for e in f.edges for f2 in e.link_faces if f2 is not f] for f in _bm.faces]; _bm.free()
-    MINF=int(os.environ.get('MINF','400'))
-    for _ in range(3):
-        seen=np.zeros(n1,bool); changed=0
-        for st0 in range(n1):
-            if seen[st0]: continue
-            cl=fc[st0]; comp=[st0]; seen[st0]=True; q=[st0]
-            while q:
-                u=q.pop()
-                for w2 in adj[u]:
-                    if not seen[w2] and fc[w2]==cl: seen[w2]=True; comp.append(w2); q.append(w2)
-            if len(comp)<MINF:
-                cs=set(comp); bc=np.zeros(3,int)
-                for u in comp:
+    if RAW: fc=mi0.copy()
+    else:
+        kd=kdtree.KDTree(n0)
+        for i in range(n0): kd.insert(c0[i],i)
+        kd.balance()
+        fc=np.array([mi0[kd.find(c1[i])[1]] for i in range(n1)],dtype=np.int32)
+        # buang pulau kecil (face nyasar berbeda material di tengah panel): komponen < MINF face dilebur ke kelas mayoritas yang mengelilinginya
+        _bm=bmesh.new(); _bm.from_mesh(me); _bm.faces.ensure_lookup_table()
+        adj=[[f2.index for e in f.edges for f2 in e.link_faces if f2 is not f] for f in _bm.faces]; _bm.free()
+        MINF=int(os.environ.get('MINF','400'))
+        for _ in range(3):
+            seen=np.zeros(n1,bool); changed=0
+            for st0 in range(n1):
+                if seen[st0]: continue
+                cl=fc[st0]; comp=[st0]; seen[st0]=True; q=[st0]
+                while q:
+                    u=q.pop()
                     for w2 in adj[u]:
-                        if w2 not in cs: bc[fc[w2]]+=1
-                if bc.sum(): 
-                    for u in comp: fc[u]=bc.argmax()
-                    changed+=1
-        log('pulau kecil dilebur',changed)
-        if not changed: break
-    # permukaan atas dudukan bagian belakang (di bawah tepi cangkang) ikut warna motif berlian, sampai batas bawah
-    _cc=np.zeros(n1*3); me.polygons.foreach_get('center',_cc); _cc=_cc.reshape(-1,3)
-    _nn=np.zeros(n1*3); me.polygons.foreach_get('normal',_nn); _nn=_nn.reshape(-1,3)
-    _px=np.array([_cc[:,0].min(),_cc[:,0].max()]); _sg=1 if _cc[:,0].mean()>0 else -1
-    _lo,_hi=(_px[0]+0.12,_px[1]-0.10) if _sg>0 else (_px[0]+0.10,_px[1]-0.12)
-    _rm=(fc==0)&(_nn[:,2]>0.45)&(_cc[:,1]>-1.1)&(_cc[:,2]>0.8)&(_cc[:,2]<1.02)&(_cc[:,0]>_lo)&(_cc[:,0]<_hi)
-    fc[_rm]=1; log('dudukan belakang -> motif',int(_rm.sum()))
+                        if not seen[w2] and fc[w2]==cl: seen[w2]=True; comp.append(w2); q.append(w2)
+                if len(comp)<MINF:
+                    cs=set(comp); bc=np.zeros(3,int)
+                    for u in comp:
+                        for w2 in adj[u]:
+                            if w2 not in cs: bc[fc[w2]]+=1
+                    if bc.sum(): 
+                        for u in comp: fc[u]=bc.argmax()
+                        changed+=1
+            log('pulau kecil dilebur',changed)
+            if not changed: break
+        # permukaan atas dudukan bagian belakang (di bawah tepi cangkang) ikut warna motif berlian, sampai batas bawah
+        _cc=np.zeros(n1*3); me.polygons.foreach_get('center',_cc); _cc=_cc.reshape(-1,3)
+        _nn=np.zeros(n1*3); me.polygons.foreach_get('normal',_nn); _nn=_nn.reshape(-1,3)
+        _px=np.array([_cc[:,0].min(),_cc[:,0].max()]); _sg=1 if _cc[:,0].mean()>0 else -1
+        _lo,_hi=(_px[0]+0.12,_px[1]-0.10) if _sg>0 else (_px[0]+0.10,_px[1]-0.12)
+        _rm=(fc==0)&(_nn[:,2]>0.45)&(_cc[:,1]>-1.1)&(_cc[:,2]>0.8)&(_cc[:,2]<1.02)&(_cc[:,0]>_lo)&(_cc[:,0]<_hi)
+        fc[_rm]=1; log('dudukan belakang -> motif',int(_rm.sum()))
     me.materials.clear()
     for nm in ('leather_main','leather_pattern','leather_accent'): me.materials.append(LM[nm])
     me.polygons.foreach_set('material_index',fc)
@@ -254,7 +258,7 @@ def _despike(name,x0,x1,z0,z1,it=25):
                 new[v]=v.co*(1-w)+a*w
         for v,c in new.items(): v.co=c
     bm.to_mesh(o.data); bm.free()
-_despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
+if not RAW: _despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
 # ---- cekungan kulit di sekeliling tepi atas/samping cangkang sandaran: kulit di luar kontur cangkang ditarik rata ke bibir cangkang
 def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR=0.14,SMIT=40,NR=0.26,NIT=300):
     from mathutils.bvhtree import BVHTree
@@ -317,8 +321,8 @@ def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR
         ns=np.zeros_like(nm); np.add.at(ns,ed[:,0],nm[ed[:,1]]); np.add.at(ns,ed[:,1],nm[ed[:,0]])
         nm=nm+(wn*0.6)[:,None]*(ns/cnt[:,None]-nm); nm/=np.maximum(np.linalg.norm(nm,axis=1,keepdims=True),1e-9)
     me.normals_split_custom_set_from_vertices([tuple(v) for v in nm]); log('rimfill normal dihaluskan',kname,int((wn>0).sum()))
-_rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,2.80)
-_rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80)
+if not RAW: _rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,2.80)
+if not RAW: _rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
     o=bpy.data.objects[kname]; me=o.data
@@ -338,8 +342,8 @@ def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     new=co-nm*dep[:,None]
     me.vertices.foreach_set('co',new.ravel()); me.update()
     log('deepen',kname,int((dep>1e-5).sum()),float(dep.max()))
-_deepen('Kursi_Kiri',-1.40,0.02,2.10,3.2)
-_deepen('Kursi_Kanan',0.02,1.45,2.10,3.2)
+if not RAW: _deepen('Kursi_Kiri',-1.40,0.02,2.10,3.2)
+if not RAW: _deepen('Kursi_Kanan',0.02,1.45,2.10,3.2)
 def _groove_back(kname,x0,x1,z0,IT=2,A=2.0,CAP=0.005):
     # alur jahitan di kulit belakang sandaran dipertegas. Titik belakang = sinar ke +y tidak mengenai kulit lain (tak bergantung arah normal/winding); bagian depan tidak disentuh
     from mathutils.bvhtree import BVHTree
@@ -380,8 +384,8 @@ def _groove_back(kname,x0,x1,z0,IT=2,A=2.0,CAP=0.005):
     wl=wn[lv][:,None]; nn=cn*(1-wl)+gv[lv]*wl; nn/=np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-9)
     me.normals_split_custom_set([tuple(v) for v in nn])
     log('groove_back',kname,int((w>0).sum()),int((gr>1e-5).sum()))
-_groove_back('Kursi_Kiri',-1.40,0.02,2.0)
-_groove_back('Kursi_Kanan',0.02,1.45,2.0)
+if not RAW: _groove_back('Kursi_Kiri',-1.40,0.02,2.0)
+if not RAW: _groove_back('Kursi_Kanan',0.02,1.45,2.0)
 # ---- kulit belakang sandaran: tanpa peta normal (butir kulit di UV scan bagian belakang tampak bergelombang di web; di Blender halus)
 def _backmats():
     out=[]
@@ -406,7 +410,7 @@ def _smooth_rear(kname,z0=1.3):
     for i in cand:
         if bv.ray_cast(Vector(c[i])+Vector((0,0.004,0)),Vector((0,1,0)))[0] is None: mi[i]+=3; k+=1
     me.polygons.foreach_set('material_index',mi); me.update(); log('belakang tanpa normal map',kname,k)
-_smooth_rear('Kursi_Kiri'); _smooth_rear('Kursi_Kanan')
+if not RAW: _smooth_rear('Kursi_Kiri'); _smooth_rear('Kursi_Kanan')
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
