@@ -449,7 +449,7 @@ for o in list(bpy.data.objects):
 for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remove(m)
 log('objek akhir',len(bpy.data.objects),'face',sum(len(o.data.polygons) for o in bpy.data.objects))
 bpy.ops.export_scene.gltf(filepath=OUT,export_format='GLB',export_draco_mesh_compression_enable=True,
-    export_draco_mesh_compression_level=6,export_materials='EXPORT',export_image_format='AUTO')
+    export_draco_mesh_compression_level=10,export_draco_position_quantization=int(os.environ.get('QP','12')),export_draco_normal_quantization=int(os.environ.get('QN','8')),export_draco_texcoord_quantization=int(os.environ.get('QT','12')),export_draco_generic_quantization=8,export_materials='EXPORT',export_image_format='AUTO')
 # nama bahan belakang dikembalikan ke nama kanonik (situs mewarnai berdasarkan nama bahan; nama ganda diperbolehkan di glTF)
 import struct
 _b=open(OUT,'rb').read(); _jl,_jt=struct.unpack('<II',_b[12:20]); _js=_b[20:20+_jl].decode('utf-8').replace('__back','')
