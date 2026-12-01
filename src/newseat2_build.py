@@ -414,7 +414,7 @@ def _flat_front(kname,xc,x0,x1,z0,z1,FX=0.06,FZ=0.06,IT=250):
     me.normals_split_custom_set([tuple(v) for v in nn])
     log('flat_front',kname,int((w>0).sum()),float(np.abs(c2-co).max()))
 _xl=W(bpy.data.objects['Kursi_Kiri'])[:,0]; _xr=W(bpy.data.objects['Kursi_Kanan'])[:,0]; _off=float(_xr.min()-_xl.min())
-_FF=dict(z0=2.18,z1=2.72)
+_FF=dict(z0=2.30,z1=2.72,FZ=0.05)
 _flat_front('Kursi_Kiri',-0.645,-0.88,-0.41,**_FF)
 _flat_front('Kursi_Kanan',-0.645+_off,-0.88+_off,-0.41+_off,**_FF)
 # ---- kulit belakang sandaran: tanpa peta normal (butir kulit di UV scan bagian belakang tampak bergelombang di web; di Blender halus)
