@@ -386,6 +386,37 @@ def _groove_back(kname,x0,x1,z0,IT=2,A=2.0,CAP=0.005):
     log('groove_back',kname,int((w>0).sum()),int((gr>1e-5).sum()))
 if not RAW: _groove_back('Kursi_Kiri',-1.40,0.02,2.0)
 if not RAW: _groove_back('Kursi_Kanan',0.02,1.45,2.0)
+# ---- panel tengah sandaran bagian atas (sisi depan): tonjolan lembut diratakan (Laplacian berbobot, tepi panel/jahitan samping tidak disentuh), normal ikut dihaluskan
+def _flat_front(kname,xc,x0,x1,z0,z1,FX=0.06,FZ=0.06,IT=250):
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    o=bpy.data.objects[kname]; me=o.data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    sm=lambda u:u*u*(3-2*u)
+    w=sm(np.clip((co[:,0]-x0)/FX,0,1))*sm(np.clip((x1-co[:,0])/FX,0,1))*sm(np.clip((co[:,2]-z0)/FZ,0,1))*sm(np.clip((z1-co[:,2])/FZ,0,1))
+    dg=bpy.context.evaluated_depsgraph_get(); bv=BVHTree.FromObject(o.evaluated_get(dg),dg)
+    for k_ in np.nonzero(w>0)[0]:   # hanya muka depan (-y): sinar ke depan tidak mengenai kulit lain
+        if bv.ray_cast(Vector(co[k_])+Vector((0,-0.004,0)),Vector((0,-1,0)))[0] is not None: w[k_]=0
+    cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1
+    c2=co.copy()
+    for _ in range(IT):
+        ns=np.zeros_like(c2); np.add.at(ns,ed[:,0],c2[ed[:,1]]); np.add.at(ns,ed[:,1],c2[ed[:,0]])
+        c2=c2+(w*0.5)[:,None]*(ns/cnt[:,None]-c2)
+    me.vertices.foreach_set('co',c2.ravel()); me.update()
+    gv=np.zeros(NV*3); me.vertices.foreach_get('normal',gv); gv=gv.reshape(-1,3)
+    for _ in range(80):
+        ns=np.zeros_like(gv); np.add.at(ns,ed[:,0],gv[ed[:,1]]); np.add.at(ns,ed[:,1],gv[ed[:,0]])
+        gv=gv+(w*0.6)[:,None]*(ns/cnt[:,None]-gv); gv/=np.maximum(np.linalg.norm(gv,axis=1,keepdims=True),1e-9)
+    lv=np.zeros(len(me.loops),dtype=np.int64); me.loops.foreach_get('vertex_index',lv)
+    cn=np.zeros(len(me.loops)*3); me.corner_normals.foreach_get('vector',cn); cn=cn.reshape(-1,3)
+    wl=w[lv][:,None]; nn=cn*(1-wl)+gv[lv]*wl; nn/=np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-9)
+    me.normals_split_custom_set([tuple(v) for v in nn])
+    log('flat_front',kname,int((w>0).sum()),float(np.abs(c2-co).max()))
+_xl=W(bpy.data.objects['Kursi_Kiri'])[:,0]; _xr=W(bpy.data.objects['Kursi_Kanan'])[:,0]; _off=float(_xr.min()-_xl.min())
+_FF=dict(z0=2.18,z1=2.72)
+_flat_front('Kursi_Kiri',-0.645,-0.88,-0.41,**_FF)
+_flat_front('Kursi_Kanan',-0.645+_off,-0.88+_off,-0.41+_off,**_FF)
 # ---- kulit belakang sandaran: tanpa peta normal (butir kulit di UV scan bagian belakang tampak bergelombang di web; di Blender halus)
 def _backmats():
     out=[]

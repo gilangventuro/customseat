@@ -608,15 +608,12 @@ function renderLogo(){
   const del = el.querySelector('.logo-del'); if (del) del.onclick = removeLogo;
   partsEl.appendChild(el);
 }
-/* ---------- aksesori: handrest & footrest bisa dilepas/dipasang ---------- */
+/* ---------- aksesori: armrest & legrest bisa dilepas/dipasang ---------- */
 const ACC = [
-  {key:'handrest_kiri',  label:'Handrest Kiri',  match:'Handrest_Kiri',  kind:'hand'},
-  {key:'handrest_kanan', label:'Handrest Kanan', match:'Handrest_Kanan', kind:'hand'},
-  {key:'footrest_kiri',  label:'Legrest Kiri',  match:'Footrest_Kiri',  kind:'foot'},
-  {key:'footrest_kanan', label:'Legrest Kanan', match:'Footrest_Kanan', kind:'foot'},
-  {key:'handrest_tengah', label:'Handrest Tengah', match:'Handrest_Tengah', kind:'mid'},
-  {key:'net_kiri',  label:'Kantung Jaring Kiri',  match:'Jaring_Kiri',  kind:'net'},
-  {key:'net_kanan', label:'Kantung Jaring Kanan', match:'Jaring_Kanan', kind:'net'},
+  {key:'handrest_kiri',  label:'Armrest Kiri',  match:'Handrest_Kiri',  kind:'hand'},
+  {key:'handrest_kanan', label:'Armrest Kanan', match:'Handrest_Kanan', kind:'hand'},
+  {key:'footrest', label:'Legrest', match:'Footrest_', kind:'foot'},   /* kiri & kanan lepas bersamaan */
+  {key:'handrest_tengah', label:'Armrest Tengah', match:'Handrest_Tengah', kind:'mid'},
 ];
 ACC.forEach(a => { a.nodes = []; a.base = []; a.dir = new THREE.Vector3(); a.target = 0; a.progress = 0; });
 function setupAccessories(){
@@ -796,7 +793,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261130x',
+loader.load('assets/twin-seat-meshy.glb?v=20261201a',
   async gltf => {
     model = gltf.scene;
 
@@ -819,6 +816,7 @@ loader.load('assets/twin-seat-meshy.glb?v=20261130x',
     model.position.sub(center);
     const netMat = new THREE.MeshStandardMaterial({ map: makeNetTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
     model.traverse(n => { if (n.isMesh && n.name.endsWith('_Net')) n.material = netMat; });
+    model.traverse(n => { if (n.name.startsWith('Jaring_')) n.visible = false; });   /* kantung jaring kiri/kanan dihilangkan */
 
     const radius = Math.max(size.x, size.y, size.z) * 0.5 || 100;
     const dist = radius / Math.sin((camera.fov * Math.PI/180) / 2) * 1.36;
