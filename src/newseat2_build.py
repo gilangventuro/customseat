@@ -259,6 +259,15 @@ def _despike(name,x0,x1,z0,z1,it=25):
         for v,c in new.items(): v.co=c
     bm.to_mesh(o.data); bm.free()
 _despike('Kursi_Kiri',-0.12,0.0,1.70,1.85,10); _despike('Kursi_Kanan',1.18,1.40,1.70,1.85,10)
+# ---- cangkang belakang: ujung bibir bawah di sudut depan sisi luar menjorok seperti "lidah" hitam -> ditekan mundur dan dilengkungkan mulus (memudar ke atas sampai z=0.93)
+def _tidy_lip(name,mirror,x0=1.21,Y0=-0.55,K=0.3,zt=0.93,FZ=0.10):
+    o=bpy.data.objects[name]; me=o.data; NV=len(me.vertices)
+    co=W(o); sm=lambda u:u*u*(3-2*u)
+    xx=(0.049-co[:,0]) if mirror else co[:,0]   # kiri = cermin kanan terhadap x=0.0245
+    w=sm(np.clip((xx-x0)/0.05,0,1))*sm(np.clip((zt-co[:,2])/FZ,0,1))*(co[:,1]<Y0)
+    c2=co.copy(); c2[:,1]=co[:,1]+(Y0+(co[:,1]-Y0)*K-co[:,1])*w
+    me.vertices.foreach_set('co',c2.ravel()); me.update(); log('tidy_lip',name,int((w>0).sum()),float(np.abs(c2-co).max()))
+_tidy_lip('Sandaran_Belakang_Kanan_02',False); _tidy_lip('Sandaran_Belakang_Kiri_02',True)
 # ---- cekungan kulit di sekeliling tepi atas/samping cangkang sandaran: kulit di luar kontur cangkang ditarik rata ke bibir cangkang
 def _rimfill(kname,sname,x0,x1,z0,z1,R=0.09,MAXPULL=0.09,SINK=0.014,ST=0.005,SMR=0.14,SMIT=40,NR=0.26,NIT=300):
     from mathutils.bvhtree import BVHTree
