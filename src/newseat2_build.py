@@ -481,7 +481,7 @@ def _fix_skirt(kname,mirror,IT=int(os.environ.get('SKIT','40')),CAP=float(os.env
         cur=nxt
     dv=cur-new; L=np.linalg.norm(dv,axis=1,keepdims=True); dv=dv*np.minimum(1,float(os.environ.get('SPK','0.03'))/np.maximum(L,1e-9)); new=new+dv
     me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_skirt',kname,int((w>0).sum()),float(np.abs(new-co).max()))
-if os.environ.get('SKIRT','1')=='1': _fix_skirt('Kursi_Kiri',True); _fix_skirt('Kursi_Kanan',False)
+if os.environ.get('SKIRT','0')=='1': _fix_skirt('Kursi_Kiri',True); _fix_skirt('Kursi_Kanan',False)
 if os.environ.get('CORNER2','1')=='1': _fix_corner2('Kursi_Kiri',True); _fix_corner2('Kursi_Kanan',False)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
