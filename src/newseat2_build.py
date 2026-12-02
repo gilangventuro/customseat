@@ -364,6 +364,7 @@ def _wave(kname,sname,x0,x1,z0,z1,ST=0.005,SMR=0.14,BIG=int(os.environ.get('WBIG
         d=kd.find((c[0],c[2],0))[2]
         if d<=SMR: t=d/SMR; wv[k_]=1-t*t*(3-2*t) if d>0.02 else 1.0
     zf=np.clip((ZTOP-co[:,2])/0.16,0,1); wv=wv*zf*zf*(3-2*zf)   # di atas bibir cangkang (garis jahitan tepi) tidak diubah
+    yf=np.clip((co[:,1]+0.74)/0.08,0,1); wv=wv*yf*yf*(3-2*yf)   # hanya dinding sandaran (y>-0.66); bolster dudukan di depannya tidak disentuh
     cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1
     def lap(c0,it):
         c=c0.copy()
@@ -377,6 +378,25 @@ def _wave(kname,sname,x0,x1,z0,z1,ST=0.005,SMR=0.14,BIG=int(os.environ.get('WBIG
 if WAVE:
     _wave('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,2.80)
     _wave('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80)
+
+# ---- sudut bawah dinding samping sandaran (dekat dudukan): kerutan/penyok kecil dihaluskan lebih kuat; jahitan datar di z~0.9 tidak disentuh
+def _smooth_corner(kname,mirror,IT=60,DET=2):
+    me=bpy.data.objects[kname].data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    sm=lambda u:u*u*(3-2*u)
+    xx=(0.049-co[:,0]) if mirror else co[:,0]
+    w=sm(np.clip((xx-1.00)/0.08,0,1))*sm(np.clip((co[:,1]+0.88)/0.06,0,1))*sm(np.clip((-0.30-co[:,1])/0.06,0,1))*sm(np.clip((co[:,2]-0.95)/0.04,0,1))*sm(np.clip((1.45-co[:,2])/0.12,0,1))
+    cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1
+    def lap(c0,it):
+        c=c0.copy()
+        for _ in range(it):
+            ns=np.zeros_like(c); np.add.at(ns,ed[:,0],c[ed[:,1]]); np.add.at(ns,ed[:,1],c[ed[:,0]])
+            c=c+(w*0.5)[:,None]*(ns/cnt[:,None]-c)
+        return c
+    new=lap(co,IT)+(co-lap(co,DET))
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('smooth_corner',kname,int((w>0).sum()),float(np.abs(new-co).max()))
+if os.environ.get('CORNER','0')=='1': _smooth_corner('Kursi_Kiri',True); _smooth_corner('Kursi_Kanan',False)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
     o=bpy.data.objects[kname]; me=o.data
