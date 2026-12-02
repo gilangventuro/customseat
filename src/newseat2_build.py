@@ -335,6 +335,48 @@ if (not RAW): _rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,
 elif RIM: _rimfill('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,2.80,R=0,MAXPULL=0,SMR=1e-6,SMIT=0,NR=1e-6,NIT=0)   # hanya tekan serpihan kulit yang menembus cangkang; tanpa penghalusan (jahitan aman)
 if (not RAW): _rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80)
 elif RIM: _rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80,R=0,MAXPULL=0,SMR=1e-6,SMIT=0,NR=1e-6,NIT=0)
+
+# ---- gelombang kulit di dinding samping sepanjang tepi cangkang: pita frekuensi menengah dihaluskan, detail halus (alur jahitan) dikembalikan utuh
+WAVE=os.environ.get('WAVE','1')=='1'
+def _wave(kname,sname,x0,x1,z0,z1,ST=0.005,SMR=0.14,BIG=int(os.environ.get('WBIG','80')),SMALL=2,ZTOP=2.36):
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector, kdtree
+    dg=bpy.context.evaluated_depsgraph_get()
+    sh=BVHTree.FromObject(bpy.data.objects[sname].evaluated_get(dg),dg)
+    xs=np.arange(x0,x1,ST); zs=np.arange(z0,z1,ST); Y=np.full((len(zs),len(xs)),np.nan)
+    for i,z in enumerate(zs):
+        for j,x in enumerate(xs):
+            r=sh.ray_cast(Vector((x,2.0,z)),Vector((0,-1,0)))
+            if r[0] is not None: Y[i,j]=r[0].y
+    M=~np.isnan(Y); Pm=np.pad(M,1,constant_values=False)
+    B=M&~(Pm[:-2,1:-1]&Pm[2:,1:-1]&Pm[1:-1,:-2]&Pm[1:-1,2:])
+    bi,bj=np.nonzero(B)
+    kd=kdtree.KDTree(len(bi))
+    for n,(i,j) in enumerate(zip(bi,bj)): kd.insert((xs[j],zs[i],0),n)
+    kd.balance()
+    me=bpy.data.objects[kname].data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    wv=np.zeros(NV)
+    for k_ in np.nonzero((co[:,0]>=x0)&(co[:,0]<x1)&(co[:,2]>=z0)&(co[:,2]<z1))[0]:
+        c=co[k_]; i=int(round((c[2]-z0)/ST)); j=int(round((c[0]-x0)/ST))
+        if i<0 or j<0 or i>=len(zs) or j>=len(xs) or M[i,j]: continue
+        d=kd.find((c[0],c[2],0))[2]
+        if d<=SMR: t=d/SMR; wv[k_]=1-t*t*(3-2*t) if d>0.02 else 1.0
+    zf=np.clip((ZTOP-co[:,2])/0.16,0,1); wv=wv*zf*zf*(3-2*zf)   # di atas bibir cangkang (garis jahitan tepi) tidak diubah
+    cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1
+    def lap(c0,it):
+        c=c0.copy()
+        for _ in range(it):
+            ns=np.zeros_like(c); np.add.at(ns,ed[:,0],c[ed[:,1]]); np.add.at(ns,ed[:,1],c[ed[:,0]])
+            c=c+(wv*0.5)[:,None]*(ns/cnt[:,None]-c)
+        return c
+    Lg=lap(co,BIG); Sm=lap(co,SMALL)
+    new=Lg+(co-Sm)
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('wave',kname,int((wv>0).sum()),float(np.abs(new-co).max()))
+if WAVE:
+    _wave('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,2.80)
+    _wave('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
     o=bpy.data.objects[kname]; me=o.data
