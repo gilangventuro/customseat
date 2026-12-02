@@ -551,6 +551,7 @@ def _backmats():
     for nm in ('leather_main','leather_pattern','leather_accent'):
         m=LM[nm].copy(); m.name=nm+'__back'
         nt=m.node_tree
+        for _b in [x for x in nt.nodes if x.type=='BSDF_PRINCIPLED']: _b.inputs['Roughness'].default_value=float(os.environ.get('WROUGH','0.85'))   # dinding samping lebih doff: pantulan cahaya menyebar, gelombang tidak tampak
         for n in [n for n in nt.nodes if n.type in ('NORMAL_MAP',)]: nt.nodes.remove(n)
         for n in [n for n in nt.nodes if n.type=='TEX_IMAGE' and n.image is nrm]: nt.nodes.remove(n)
         out.append(m)
@@ -572,7 +573,7 @@ def _smooth_rear(kname,z0=1.3):
 if not RAW: _smooth_rear('Kursi_Kiri'); _smooth_rear('Kursi_Kanan')
 # ---- dinding samping luar sandaran: peta normal tekstur kulit (butir) di UV scan tampak bergelombang di web -> muka dinding luar memakai bahan tanpa peta normal
 #      (seperti kulit belakang). Geometri & jahitan tidak diubah sama sekali.
-def _side_nonormal(kname,mirror,z0=0.95,z1=2.65):
+def _side_nonormal(kname,mirror,z0=0.95,z1=float(os.environ.get('SZ1','3.3'))):
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
     o=bpy.data.objects[kname]; me=o.data; n=len(me.polygons)
@@ -583,7 +584,7 @@ def _side_nonormal(kname,mirror,z0=0.95,z1=2.65):
     mi=np.zeros(n,dtype=np.int32); me.polygons.foreach_get('material_index',mi)
     sg=-1.0 if mirror else 1.0; xs=(0.049-c[:,0]) if mirror else c[:,0]
     dg=bpy.context.evaluated_depsgraph_get(); bv=BVHTree.FromObject(o.evaluated_get(dg),dg)
-    cand=np.nonzero((xs>1.10)&(np.abs(nz[:,0])>0.5)&(c[:,2]>z0)&(c[:,2]<z1)&(c[:,1]>-0.95)&(c[:,1]<-0.05)&(mi<3))[0]; k=0
+    cand=np.nonzero((xs>1.10)&(np.abs(nz[:,0])>float(os.environ.get('SNX','0.3')))&(c[:,2]>z0)&(c[:,2]<z1)&(c[:,1]>-0.95)&(c[:,1]<-0.05)&(mi<3))[0]; k=0
     for i in cand:
         if bv.ray_cast(Vector(c[i])+Vector((sg*0.004,0,0)),Vector((sg,0,0)))[0] is None: mi[i]+=3; k+=1
     me.polygons.foreach_set('material_index',mi); me.update(); log('sisi luar tanpa normal map',kname,k)
