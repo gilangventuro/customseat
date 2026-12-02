@@ -588,6 +588,21 @@ def _side_nonormal(kname,mirror,z0=0.95,z1=2.65):
         if bv.ray_cast(Vector(c[i])+Vector((sg*0.004,0,0)),Vector((sg,0,0)))[0] is None: mi[i]+=3; k+=1
     me.polygons.foreach_set('material_index',mi); me.update(); log('sisi luar tanpa normal map',kname,k)
 if os.environ.get('SIDEMAP','1')=='1' and RAW: _side_nonormal('Kursi_Kiri',True); _side_nonormal('Kursi_Kanan',False)
+# ---- dinding samping luar: bercak bergelombang pada warna gelap berasal dari normal vertex yang bergoyang (pantulan specular), bukan dari bentuk.
+#      Hanya NORMAL (bukan posisi) yang dihaluskan dengan pita frekuensi menengah: n + (Laplace besar - Laplace kecil). Geometri & alur jahitan (detail halus) tidak berubah.
+def _side_nsmooth(kname,mirror,IT=int(os.environ.get('NBIG','300')),DET=int(os.environ.get('NSMALL','14'))):
+    me,co,nm,ed,sm,wx=_wall_geo(kname,mirror)
+    xs=(0.049-co[:,0]) if mirror else co[:,0]
+    w=sm(np.clip((xs-1.08)/0.04,0,1))*sm(np.clip((1.40-xs)/0.04,0,1))*sm(np.clip((co[:,1]+0.92)/0.05,0,1))*sm(np.clip((-0.10-co[:,1])/0.05,0,1))*sm(np.clip((co[:,2]-0.97)/0.05,0,1))*sm(np.clip((2.30-co[:,2])/0.15,0,1))
+    dn=(_lapf(nm,ed,w,IT)-_lapf(nm,ed,w,DET))
+    mg=np.linalg.norm(dn,axis=1); dn=dn*np.exp(-(mg/float(os.environ.get('NSIG','0.08')))**2)[:,None]
+    lv=np.zeros(len(me.loops),dtype=np.int64); me.loops.foreach_get('vertex_index',lv)
+    cn=np.array([tuple(n.vector) for n in me.corner_normals])
+    nn=cn+dn[lv]*w[lv][:,None]
+    nn/=np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-9)
+    me.normals_split_custom_set([tuple(v) for v in nn]); me.update()
+    log('side_nsmooth',kname,int((w>0).sum()),float(np.abs(dn).max()))
+if os.environ.get('NNORM','0')=='1' and RAW: _side_nsmooth('Kursi_Kiri',True); _side_nsmooth('Kursi_Kanan',False)
 
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
