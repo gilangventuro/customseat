@@ -71,7 +71,7 @@ def leather(nm):
     n2=nt.nodes.new('ShaderNodeTexImage'); n2.image=nrm
     nm_=nt.nodes.new('ShaderNodeNormalMap')
     nt.links.new(t.outputs['Color'],b.inputs['Base Color']); nt.links.new(n2.outputs['Color'],nm_.inputs['Color']); nt.links.new(nm_.outputs['Normal'],b.inputs['Normal'])
-    b.inputs['Metallic'].default_value=0; b.inputs['Roughness'].default_value=0.55
+    b.inputs['Metallic'].default_value=0; b.inputs['Roughness'].default_value=float(os.environ.get('LROUGH','0.85'))
     m.diffuse_color=(0.2,0.2,0.2,1); return m
 LM={nm:leather(nm) for nm in ('leather_main','leather_pattern','leather_accent')}
 # logam (tutup engsel armrest ber-logo, dll.): situs tanpa peta lingkungan -> logam penuh tampak hitam; turunkan metalik agar terlihat abu perak seperti di Blender
