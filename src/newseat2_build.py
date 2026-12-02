@@ -381,7 +381,7 @@ if WAVE:
 
 # ---- sudut bawah dinding samping sandaran (sisi luar & dalam, tiap kursi): penyok/kerutan kecil dihaluskan.
 # Hanya perpindahan searah normal (maks 10 mm) pada pita frekuensi menengah -> tidak ada duri, alur jahitan sempit tetap
-def _smooth_corner(kname,mirror,IT=80,DET=20,CAP=0.010):
+def _smooth_corner(kname,mirror,IT=int(os.environ.get('CIT','80')),DET=int(os.environ.get('CDET','20')),CAP=float(os.environ.get('CCAP','0.010'))):
     me=bpy.data.objects[kname].data; NV=len(me.vertices)
     co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
     nm=np.zeros(NV*3); me.vertices.foreach_get('normal',nm); nm=nm.reshape(-1,3)
@@ -451,6 +451,16 @@ def _wall_soft(kname,mirror,IT=300,DET=14,SIG=0.006):
     me.vertices.foreach_set('co',new.ravel()); me.update(); log('wall_soft',kname,int((w>0).sum()),float(np.abs(new-co).max()))
 if os.environ.get('WALL2','0')=='1':
     _wall_soft('Kursi_Kiri',True); _wall_soft('Kursi_Kanan',False)
+# ---- sudut bawah belakang dinding samping (tepat di atas bibir cangkang, di dekat rusuk tepi belakang): kerutan kecil dihaluskan.
+#      Hanya searah normal (maks CAP2), area kecil (y -0.76..-0.55, z 0.935..1.12) -> jahitan bibir (z<0.935) & bentuk lain tidak berubah
+def _fix_corner2(kname,mirror,IT=int(os.environ.get('C2IT','30')),CAP=float(os.environ.get('C2CAP','0.008'))):
+    me,co,nm,ed,sm,wx=_wall_geo(kname,mirror)
+    xs=(0.049-co[:,0]) if mirror else co[:,0]
+    w=sm(np.clip((xs-1.12)/0.04,0,1))*sm(np.clip((1.45-xs)/0.04,0,1))*sm(np.clip((co[:,1]+0.80)/0.04,0,1))*sm(np.clip((-0.53-co[:,1])/0.03,0,1))*sm(np.clip((co[:,2]-0.935)/0.02,0,1))*sm(np.clip((1.14-co[:,2])/0.06,0,1))
+    d=np.einsum('ij,ij->i',_lapf(co,ed,w,IT)-co,nm)
+    new=co+nm*np.clip(d,-CAP,CAP)[:,None]
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_corner2',kname,int((w>0).sum()),float(np.abs(new-co).max()))
+if os.environ.get('CORNER2','1')=='1': _fix_corner2('Kursi_Kiri',True); _fix_corner2('Kursi_Kanan',False)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
     o=bpy.data.objects[kname]; me=o.data
