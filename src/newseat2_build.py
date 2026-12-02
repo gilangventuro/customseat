@@ -379,14 +379,17 @@ if WAVE:
     _wave('Kursi_Kiri','Sandaran_Belakang_Kiri_02',-1.40,0.02,0.60,2.80)
     _wave('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.80)
 
-# ---- sudut bawah dinding samping sandaran (dekat dudukan): kerutan/penyok kecil dihaluskan lebih kuat; jahitan datar di z~0.9 tidak disentuh
-def _smooth_corner(kname,mirror,IT=60,DET=2):
+# ---- sudut bawah dinding samping sandaran (sisi luar & dalam, tiap kursi): penyok/kerutan kecil dihaluskan.
+# Hanya perpindahan searah normal (maks 10 mm) pada pita frekuensi menengah -> tidak ada duri, alur jahitan sempit tetap
+def _smooth_corner(kname,mirror,IT=80,DET=20,CAP=0.010):
     me=bpy.data.objects[kname].data; NV=len(me.vertices)
     co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    nm=np.zeros(NV*3); me.vertices.foreach_get('normal',nm); nm=nm.reshape(-1,3)
     ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
     sm=lambda u:u*u*(3-2*u)
-    xx=(0.049-co[:,0]) if mirror else co[:,0]
-    w=sm(np.clip((xx-1.00)/0.08,0,1))*sm(np.clip((co[:,1]+0.88)/0.06,0,1))*sm(np.clip((-0.30-co[:,1])/0.06,0,1))*sm(np.clip((co[:,2]-0.95)/0.04,0,1))*sm(np.clip((1.45-co[:,2])/0.12,0,1))
+    xs=(0.049-co[:,0]) if mirror else co[:,0]
+    wx=np.maximum(sm(np.clip((xs-1.10)/0.04,0,1))*sm(np.clip((1.40-xs)/0.04,0,1)),sm(np.clip((xs-0.00)/0.04,0,1))*sm(np.clip((0.32-xs)/0.04,0,1)))
+    w=wx*sm(np.clip((co[:,1]+0.80)/0.04,0,1))*sm(np.clip((-0.45-co[:,1])/0.04,0,1))*sm(np.clip((co[:,2]-0.97)/0.04,0,1))*sm(np.clip((1.40-co[:,2])/0.08,0,1))
     cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1
     def lap(c0,it):
         c=c0.copy()
@@ -394,9 +397,47 @@ def _smooth_corner(kname,mirror,IT=60,DET=2):
             ns=np.zeros_like(c); np.add.at(ns,ed[:,0],c[ed[:,1]]); np.add.at(ns,ed[:,1],c[ed[:,0]])
             c=c+(w*0.5)[:,None]*(ns/cnt[:,None]-c)
         return c
-    new=lap(co,IT)+(co-lap(co,DET))
+    d=np.einsum('ij,ij->i',lap(co,IT)-lap(co,DET),nm)
+    new=co+nm*np.clip(d,-CAP,CAP)[:,None]
     me.vertices.foreach_set('co',new.ravel()); me.update(); log('smooth_corner',kname,int((w>0).sum()),float(np.abs(new-co).max()))
 if os.environ.get('CORNER','0')=='1': _smooth_corner('Kursi_Kiri',True); _smooth_corner('Kursi_Kanan',False)
+# ---- dinding samping sandaran (seluruh sisi luar/dalam tiap kursi): gelombang lebar (3-15 cm) dihaluskan. Perpindahan hanya searah normal, maks 8 mm,
+#      pita frekuensi menengah saja -> alur jahitan sempit & bentuk kontur tetap; tepi atas (garis jahitan bahu) tidak disentuh
+def _wall_geo(kname,mirror):
+    me=bpy.data.objects[kname].data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    nm=np.zeros(NV*3); me.vertices.foreach_get('normal',nm); nm=nm.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    sm=lambda u:u*u*(3-2*u)
+    xs=(0.049-co[:,0]) if mirror else co[:,0]
+    wx=np.maximum(sm(np.clip((xs-1.10)/0.04,0,1))*sm(np.clip((1.40-xs)/0.04,0,1)),sm(np.clip((xs-0.00)/0.04,0,1))*sm(np.clip((0.32-xs)/0.04,0,1)))
+    return me,co,nm,ed,sm,wx
+def _lapf(co,ed,w,it):
+    NV=len(co); cnt=np.bincount(ed.ravel(),minlength=NV).astype(float); cnt[cnt==0]=1; c=co.copy()
+    for _ in range(it):
+        ns=np.zeros_like(c); np.add.at(ns,ed[:,0],c[ed[:,1]]); np.add.at(ns,ed[:,1],c[ed[:,0]])
+        c=c+(w*0.5)[:,None]*(ns/cnt[:,None]-c)
+    return c
+def _smooth_wall(kname,mirror,IT=300,DET=14,CAP=0.008):
+    me,co,nm,ed,sm,wx=_wall_geo(kname,mirror)
+    w=wx*sm(np.clip((co[:,1]+0.80)/0.04,0,1))*sm(np.clip((-0.10-co[:,1])/0.04,0,1))*sm(np.clip((co[:,2]-1.00)/0.06,0,1))*sm(np.clip((2.50-co[:,2])/0.15,0,1))
+    d=np.einsum('ij,ij->i',_lapf(co,ed,w,IT)-_lapf(co,ed,w,DET),nm)
+    new=co+nm*np.clip(d,-CAP,CAP)[:,None]
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('smooth_wall',kname,int((w>0).sum()),float(np.abs(new-co).max()))
+# penyok/kerutan kecil yang tajam di dinding bawah: titik yang menyimpang >2,5 mm dari permukaan halus dideteksi, diperluas, lalu dihaluskan penuh (normal saja, maks 8 mm)
+def _fix_dimples(kname,mirror,TH=0.0025,CAP=0.008):
+    me,co,nm,ed,sm,wx=_wall_geo(kname,mirror)
+    w=wx*sm(np.clip((co[:,1]+0.80)/0.04,0,1))*sm(np.clip((-0.45-co[:,1])/0.04,0,1))*sm(np.clip((co[:,2]-0.97)/0.04,0,1))*sm(np.clip((1.40-co[:,2])/0.08,0,1))
+    r=np.abs(np.einsum('ij,ij->i',co-_lapf(co,ed,w,4),nm))*(w>0.5)
+    m=(r>TH).astype(float); NV=len(co)
+    for _ in range(4):   # perluas 4 cincin
+        t=m.copy(); np.maximum.at(t,ed[:,0],m[ed[:,1]]); np.maximum.at(t,ed[:,1],m[ed[:,0]]); m=t
+    wm=_lapf(m[:,None].repeat(3,1),ed,np.ones(NV),3)[:,0]*w   # tepi masker memudar
+    d=np.einsum('ij,ij->i',_lapf(co,ed,wm,40)-co,nm)
+    new=co+nm*np.clip(d,-CAP,CAP)[:,None]
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_dimples',kname,int((r>TH).sum()),int((wm>0.05).sum()),float(np.abs(new-co).max()))
+if os.environ.get('WALL','0')=='1':
+    for _k,_m in (('Kursi_Kiri',True),('Kursi_Kanan',False)): _smooth_wall(_k,_m); _fix_dimples(_k,_m)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
     o=bpy.data.objects[kname]; me=o.data

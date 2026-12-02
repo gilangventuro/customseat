@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulator 3D - Twin Captain Seat (Dummy)</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261202f" as="fetch" crossorigin>
+<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261202g" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -374,6 +374,8 @@ resize();
 const LEATHER = [['Onyx Black','#1b1c1f'],['Graphite','#2c3036'],['Charcoal','#3a3e44'],['Slate Grey','#4f555d'],['Silver Grey','#8a9097'],['Ivory','#e6dfd0'],['Pearl White','#f1efea'],['Cream','#d9c8a8'],
   ['Tan','#b27b4c'],['Cognac','#8b4a22'],['Mocha','#5a3e30'],['Espresso','#3c2a21'],['Burgundy','#6a1f2b'],['Racing Red','#a3222a'],['Navy','#1f2c4c'],['Ocean Blue','#2f5a7e'],
   ['Midnight','#1a2238'],['Olive','#555b3a'],['Forest','#28463a'],['Camel','#c19a6b'],['Sand','#cbb994'],['Plum','#4c2a3e'],['Teal','#1f5557'],['Orange','#c45a1c']];
+/* handle sandaran & cup holder: hanya 3 pilihan warna */
+const ACC3 = [['Coklat','#c0592a'],['Orange','#f07a24'],['Hitam','#1b1c1f']];
 /* model ini hasil scan 3D (Meshy AI reconstruction), mesh-nya dipecah jadi
    3 bagian berdasarkan jenis permukaan (lihat src/split_twin_seats.py):
    kulit utama, panel motif berlian/quilted, dan list aksen -- berlaku
@@ -390,9 +392,9 @@ const PARTS3D = [
   {key:'accent',  label:'List Aksen', desc:'Garis list di tepi kiri-kanan (warna = tint di atas tekstur asli)',
     mat:['leather_accent'], pal:LEATHER},
   {key:'handle',  label:'Handle Sandaran', desc:'Pegangan di bagian atas cangkang belakang kiri-kanan',
-    mat:['part_handle'], pal:LEATHER},
+    mat:['part_handle'], pal:ACC3},
   {key:'cupholder', label:'Cup Holder', desc:'Tempat gelas di cangkang belakang kiri-kanan',
-    mat:['part_cupholder'], pal:LEATHER},
+    mat:['part_cupholder'], pal:ACC3},
   {key:'wood', label:'Kayu Armrest', desc:'Panel kayu di armrest: pilih kayu original atau grey gelap motif kayu',
     mat:['satinfinishwalnut','satinfinishwalnut.001'], pal:[['Grey Gelap Motif Kayu','#8c9096']], woodMode:true},
 ];
@@ -493,7 +495,7 @@ function renderParts(){
       <span class="t"><b>${p.label}</b><small>${nameOf(hex,p.pal)}${hex?' · '+hex.toUpperCase():''}</small></span>
       <svg class="chev" width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></button>
       <div class="part-body"><p class="desc">${p.desc}</p><div class="grid"></div>
-      ${p.woodMode?'':`<label class="custom">Warna custom <input type="color" value="${hex||'#'+(origHex[p.key]||'808080')}"><input type="text" value="${(hex||'').toUpperCase()}" placeholder="#RRGGBB" maxlength="7"></label>`}</div>`;
+      ${(p.woodMode||p.pal===ACC3)?'':`<label class="custom">Warna custom <input type="color" value="${hex||'#'+(origHex[p.key]||'808080')}"><input type="text" value="${(hex||'').toUpperCase()}" placeholder="#RRGGBB" maxlength="7"></label>`}</div>`;
     el.querySelector('.part-row').onclick = () => {
       const opening = state.open !== p.key;
       state.open = opening ? p.key : null;
@@ -796,7 +798,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261202f',
+loader.load('assets/twin-seat-meshy.glb?v=20261202g',
   async gltf => {
     model = gltf.scene;
 
