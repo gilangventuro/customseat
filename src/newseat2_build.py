@@ -481,6 +481,15 @@ def _fix_skirt(kname,mirror,IT=int(os.environ.get('SKIT','40')),CAP=float(os.env
         cur=nxt
     dv=cur-new; L=np.linalg.norm(dv,axis=1,keepdims=True); dv=dv*np.minimum(1,float(os.environ.get('SPK','0.03'))/np.maximum(L,1e-9)); new=new+dv
     me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_skirt',kname,int((w>0).sum()),float(np.abs(new-co).max()))
+# ---- pojok bawah belakang sisi dalam (dekat tengah, di samping sudut panel belakang) kursi kiri: serpihan/kerutan kecil dihaluskan; area kecil, sudut panel (objek terpisah) tidak disentuh
+def _fix_inner_corner(kname,mirror,IT=int(os.environ.get('ICIT','40')),CAP=float(os.environ.get('ICCAP','0.010'))):
+    me,co,nm,ed,sm,wx=_wall_geo(kname,mirror)
+    xs=(0.049-co[:,0]) if mirror else co[:,0]
+    w=sm(np.clip((xs+0.03)/0.03,0,1))*sm(np.clip((0.16-xs)/0.04,0,1))*sm(np.clip((co[:,1]+0.80)/0.04,0,1))*sm(np.clip((-0.46-co[:,1])/0.03,0,1))*sm(np.clip((co[:,2]-0.84)/0.03,0,1))*sm(np.clip((1.25-co[:,2])/0.07,0,1))
+    d=np.einsum('ij,ij->i',_lapf(co,ed,w,IT)-co,nm)
+    new=co+nm*np.clip(d,-CAP,CAP)[:,None]
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_inner_corner',kname,int((w>0).sum()),float(np.abs(new-co).max()))
+if os.environ.get('ICORNER','1')=='1': _fix_inner_corner('Kursi_Kiri',True)
 if os.environ.get('SKIRT','0')=='1': _fix_skirt('Kursi_Kiri',True); _fix_skirt('Kursi_Kanan',False)
 if os.environ.get('CORNER2','1')=='1': _fix_corner2('Kursi_Kiri',True); _fix_corner2('Kursi_Kanan',False)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
