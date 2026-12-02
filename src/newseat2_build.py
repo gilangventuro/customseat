@@ -5,7 +5,7 @@ P='C:/Users/LENOVO LOQ/Projects/alldila-jok-simulator/'
 OUT=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else P+'_tmp_new2.glb'
 DX=0.0; DEC=float(os.environ.get('DEC','0.5'))
 RAW=os.environ.get('RAW','1')=='1'   # kursi (dudukan+sandaran) persis dari file Blender: tanpa decimate/perbaikan otomatis
-RIM=os.environ.get('RIM','1')=='1'   # rapikan kulit di sekeliling tepi cangkang sandaran (dinding samping tidak bergelombang) walau kursi lain RAW
+RIM=os.environ.get('RIM','0')=='1'   # rapikan kulit di sekeliling tepi cangkang sandaran (dinding samping tidak bergelombang) walau kursi lain RAW
 def log(*a): print(*a,flush=True)
 bpy.ops.wm.open_mainfile(filepath=P+'SEATS ALLDILA UPDATE 2.blend')
 for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remove(m)
