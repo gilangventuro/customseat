@@ -338,7 +338,7 @@ elif RIM: _rimfill('Kursi_Kanan','Sandaran_Belakang_Kanan_02',0.02,1.45,0.60,2.8
 
 # ---- gelombang kulit di dinding samping sepanjang tepi cangkang: pita frekuensi menengah dihaluskan, detail halus (alur jahitan) dikembalikan utuh
 WAVE=os.environ.get('WAVE','1')=='1'
-def _wave(kname,sname,x0,x1,z0,z1,ST=0.005,SMR=0.14,BIG=int(os.environ.get('WBIG','80')),SMALL=2,ZTOP=2.36):
+def _wave(kname,sname,x0,x1,z0,z1,ST=0.005,SMR=0.14,BIG=int(os.environ.get('WBIG','80')),SMALL=int(os.environ.get('WSMALL','14')),ZTOP=2.36):
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector, kdtree
     dg=bpy.context.evaluated_depsgraph_get()
