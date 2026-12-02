@@ -460,6 +460,28 @@ def _fix_corner2(kname,mirror,IT=int(os.environ.get('C2IT','30')),CAP=float(os.e
     d=np.einsum('ij,ij->i',_lapf(co,ed,w,IT)-co,nm)
     new=co+nm*np.clip(d,-CAP,CAP)[:,None]
     me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_corner2',kname,int((w>0).sum()),float(np.abs(new-co).max()))
+# ---- pinggang belakang dudukan (pita kulit di bawah panel belakang sandaran): kerutan/bintik kecil dihaluskan (normal saja, maks CAP3) -> jahitan panel (z>0.93) tidak disentuh
+def _fix_skirt(kname,mirror,IT=int(os.environ.get('SKIT','40')),CAP=float(os.environ.get('SKCAP','0.006'))):
+    me,co,nm,ed,sm,wx=_wall_geo(kname,mirror)
+    xs=(0.049-co[:,0]) if mirror else co[:,0]
+    w=sm(np.clip((xs-0.04)/0.04,0,1))*sm(np.clip((1.34-xs)/0.04,0,1))*sm(np.clip((co[:,1]+0.66)/0.04,0,1))*sm(np.clip((co[:,2]-0.70)/0.04,0,1))*sm(np.clip((0.955-co[:,2])/0.015,0,1))
+    d=np.einsum('ij,ij->i',_lapf(co,ed,w,IT)-co,nm)
+    new=co+nm*np.clip(d,-CAP,CAP)[:,None]
+    # sisi atas pita (menyentuh bibir panel): segitiga panjang/tipis hasil tambal scan -> Laplace berbasis RADIUS 3D (bukan edge) pada pita sempit, perpindahan maks SPK
+    from mathutils import kdtree
+    wt=w*sm(np.clip((co[:,2]-0.79)/0.02,0,1))*sm(np.clip((0.89-co[:,2])/0.03,0,1)); R=float(os.environ.get('SRAD','0.03')); cur=new.copy()
+    reg=np.nonzero(w>0)[0]; act=np.nonzero(wt>0)[0]
+    for _it in range(int(os.environ.get('SRIT','6'))):
+        kd=kdtree.KDTree(len(reg))
+        for n_,v in enumerate(reg): kd.insert(cur[v],n_)
+        kd.balance(); nxt=cur.copy()
+        for v in act:
+            nb=[reg[k_] for _,k_,_d in kd.find_range(cur[v],R)]
+            nxt[v]=cur[v]+wt[v]*(cur[nb].mean(0)-cur[v])
+        cur=nxt
+    dv=cur-new; L=np.linalg.norm(dv,axis=1,keepdims=True); dv=dv*np.minimum(1,float(os.environ.get('SPK','0.03'))/np.maximum(L,1e-9)); new=new+dv
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_skirt',kname,int((w>0).sum()),float(np.abs(new-co).max()))
+if os.environ.get('SKIRT','1')=='1': _fix_skirt('Kursi_Kiri',True); _fix_skirt('Kursi_Kanan',False)
 if os.environ.get('CORNER2','1')=='1': _fix_corner2('Kursi_Kiri',True); _fix_corner2('Kursi_Kanan',False)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
