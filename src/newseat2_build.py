@@ -438,6 +438,19 @@ def _fix_dimples(kname,mirror,TH=0.0025,CAP=0.008):
     me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_dimples',kname,int((r>TH).sum()),int((wm>0.05).sum()),float(np.abs(new-co).max()))
 if os.environ.get('WALL','0')=='1':
     for _k,_m in (('Kursi_Kiri',True),('Kursi_Kanan',False)): _smooth_wall(_k,_m); _fix_dimples(_k,_m)
+# ---- dinding samping LUAR tiap kursi: gelombang landai (amplitudo kecil, skala 3-15 cm) dihaluskan.
+#      Koreksi = pita frekuensi menengah searah normal, DIREDAM bila besar (tepi/lipatan/jahitan tebal punya selisih besar -> tidak berubah),
+#      alur jahitan sempit tidak ada di pita ini -> tetap
+def _wall_soft(kname,mirror,IT=300,DET=14,SIG=0.006):
+    me,co,nm,ed,sm,wx=_wall_geo(kname,mirror)
+    xs=(0.049-co[:,0]) if mirror else co[:,0]
+    w=sm(np.clip((xs-1.08)/0.04,0,1))*sm(np.clip((1.40-xs)/0.04,0,1))*sm(np.clip((co[:,1]+0.92)/0.05,0,1))*sm(np.clip((-0.10-co[:,1])/0.05,0,1))*sm(np.clip((co[:,2]-0.97)/0.05,0,1))*sm(np.clip((2.30-co[:,2])/0.15,0,1))
+    d=np.einsum('ij,ij->i',_lapf(co,ed,w,IT)-_lapf(co,ed,w,DET),nm)
+    d=d*np.exp(-(d/SIG)**2)
+    new=co+nm*d[:,None]
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('wall_soft',kname,int((w>0).sum()),float(np.abs(new-co).max()))
+if os.environ.get('WALL2','0')=='1':
+    _wall_soft('Kursi_Kiri',True); _wall_soft('Kursi_Kanan',False)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
     # perdalam alur jahitan di sandaran (cekungan halus ditonjolkan seperti unsharp-mask); hanya bagian menghadap belakang
     o=bpy.data.objects[kname]; me=o.data
@@ -557,6 +570,25 @@ def _smooth_rear(kname,z0=1.3):
         if bv.ray_cast(Vector(c[i])+Vector((0,0.004,0)),Vector((0,1,0)))[0] is None: mi[i]+=3; k+=1
     me.polygons.foreach_set('material_index',mi); me.update(); log('belakang tanpa normal map',kname,k)
 if not RAW: _smooth_rear('Kursi_Kiri'); _smooth_rear('Kursi_Kanan')
+# ---- dinding samping luar sandaran: peta normal tekstur kulit (butir) di UV scan tampak bergelombang di web -> muka dinding luar memakai bahan tanpa peta normal
+#      (seperti kulit belakang). Geometri & jahitan tidak diubah sama sekali.
+def _side_nonormal(kname,mirror,z0=0.95,z1=2.65):
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    o=bpy.data.objects[kname]; me=o.data; n=len(me.polygons)
+    if len(me.materials)==3:
+        for m in BM: me.materials.append(m)
+    c=np.zeros(n*3); me.polygons.foreach_get('center',c); c=c.reshape(-1,3)
+    nz=np.zeros(n*3); me.polygons.foreach_get('normal',nz); nz=nz.reshape(-1,3)
+    mi=np.zeros(n,dtype=np.int32); me.polygons.foreach_get('material_index',mi)
+    sg=-1.0 if mirror else 1.0; xs=(0.049-c[:,0]) if mirror else c[:,0]
+    dg=bpy.context.evaluated_depsgraph_get(); bv=BVHTree.FromObject(o.evaluated_get(dg),dg)
+    cand=np.nonzero((xs>1.10)&(np.abs(nz[:,0])>0.5)&(c[:,2]>z0)&(c[:,2]<z1)&(c[:,1]>-0.95)&(c[:,1]<-0.05)&(mi<3))[0]; k=0
+    for i in cand:
+        if bv.ray_cast(Vector(c[i])+Vector((sg*0.004,0,0)),Vector((sg,0,0)))[0] is None: mi[i]+=3; k+=1
+    me.polygons.foreach_set('material_index',mi); me.update(); log('sisi luar tanpa normal map',kname,k)
+if os.environ.get('SIDEMAP','1')=='1' and RAW: _side_nonormal('Kursi_Kiri',True); _side_nonormal('Kursi_Kanan',False)
+
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
