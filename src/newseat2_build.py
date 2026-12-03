@@ -490,6 +490,25 @@ def _fix_inner_corner(kname,mirror,IT=int(os.environ.get('ICIT','40')),CAP=float
     new=co+nm*np.clip(d,-CAP,CAP)[:,None]
     me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_inner_corner',kname,int((w>0).sum()),float(np.abs(new-co).max()))
 if os.environ.get('ICORNER','1')=='1': _fix_inner_corner('Kursi_Kiri',True)
+# ---- lidah kulit di pojok kiri-bawah panel belakang kursi kiri (sisi dalam): gigi/serpihan tepi hasil tambal scan -> Laplace berbasis RADIUS 3D pada area kecil (elipsoid), perpindahan maks 14 mm
+def _fix_tongue(kname,C=(-0.07,-0.595,0.855),RD=(0.05,0.05,0.05),R=0.02,IT=14,CAP=0.014):
+    from mathutils import kdtree
+    me=bpy.data.objects[kname].data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    sm=lambda u:u*u*(3-2*u)
+    w=sm(np.clip(1-np.sqrt((((co-np.array(C))/np.array(RD))**2).sum(1)),0,1))
+    reg=np.nonzero(w>0)[0]; cur=co.copy()
+    for _ in range(IT):
+        kd=kdtree.KDTree(len(reg))
+        for n_,v in enumerate(reg): kd.insert(cur[v],n_)
+        kd.balance(); nxt=cur.copy()
+        for v in reg:
+            nb=[reg[k_] for _,k_,_d in kd.find_range(cur[v],R)]
+            nxt[v]=cur[v]+w[v]*0.8*(cur[nb].mean(0)-cur[v])
+        cur=nxt
+    dv=cur-co; L=np.linalg.norm(dv,axis=1,keepdims=True); dv*=np.minimum(1,CAP/np.maximum(L,1e-9))
+    me.vertices.foreach_set('co',(co+dv).ravel()); me.update(); log('fix_tongue',kname,len(reg),float(np.linalg.norm(dv,axis=1).max()))
+if os.environ.get('TONGUE','1')=='1': _fix_tongue('Kursi_Kiri')
 if os.environ.get('SKIRT','0')=='1': _fix_skirt('Kursi_Kiri',True); _fix_skirt('Kursi_Kanan',False)
 if os.environ.get('CORNER2','1')=='1': _fix_corner2('Kursi_Kiri',True); _fix_corner2('Kursi_Kanan',False)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
