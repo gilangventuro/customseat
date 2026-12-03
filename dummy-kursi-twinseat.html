@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulator 3D - Twin Captain Seat (Dummy)</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261203g" as="fetch" crossorigin>
+<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261203h" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -375,6 +375,7 @@ const LEATHER = [['Onyx Black','#1b1c1f'],['Graphite','#2c3036'],['Charcoal','#3
   ['Tan','#b27b4c'],['Cognac','#8b4a22'],['Mocha','#5a3e30'],['Espresso','#3c2a21'],['Burgundy','#6a1f2b'],['Racing Red','#a3222a'],['Navy','#1f2c4c'],['Ocean Blue','#2f5a7e'],
   ['Midnight','#1a2238'],['Olive','#555b3a'],['Forest','#28463a'],['Camel','#c19a6b'],['Sand','#cbb994'],['Plum','#4c2a3e'],['Teal','#1f5557'],['Orange','#c45a1c']];
 /* handle sandaran & cup holder: hanya 3 pilihan warna */
+const STITCH = [['Krem','#e9ddc2'],['Putih','#f4f1ea'],['Emas','#c9a24a'],['Orange','#f07a24'],['Merah','#b3262e'],['Biru','#2f5fa8'],['Hijau','#2bff6b'],['Hitam','#1b1c1f']];
 const ACC3 = [['Coklat','#c0592a'],['Orange','#f07a24'],['Hitam','#1b1c1f']];
 /* model ini hasil scan 3D (Meshy AI reconstruction), mesh-nya dipecah jadi
    3 bagian berdasarkan jenis permukaan (lihat src/split_twin_seats.py):
@@ -395,6 +396,8 @@ const PARTS3D = [
     mat:['part_handle'], pal:ACC3},
   {key:'cupholder', label:'Cup Holder', desc:'Tempat gelas di cangkang belakang kiri-kanan',
     mat:['part_cupholder'], pal:ACC3},
+  {key:'stitch', label:'Jahitan', desc:'Benang jahitan putus-putus di motif berlian (kursi & legrest)',
+    mat:['leather_stitch'], pal:STITCH},
   {key:'wood', label:'Kayu Armrest', desc:'Panel kayu di armrest: pilih kayu original atau grey gelap motif kayu',
     mat:['satinfinishwalnut','satinfinishwalnut.001'], pal:[['Grey Gelap Motif Kayu','#8c9096']], woodMode:true},
 ];
@@ -796,7 +799,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261203g',
+loader.load('assets/twin-seat-meshy.glb?v=20261203h',
   async gltf => {
     model = gltf.scene;
 

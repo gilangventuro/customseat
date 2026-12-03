@@ -727,6 +727,30 @@ if os.environ.get('STITCH','1')=='1':
     for _t,_kn,_nn in (('L','Kursi_Kiri','Jahitan_Kiri'),('R','Kursi_Kanan','Jahitan_Kanan')):
         _d=np.load(P+f'src/stitch_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn,_sm)
         keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
+# ---- jahitan legrest: garis tengah alur (src/stitch_legrest.py) -> dua baris jahitan putus-putus di dasar alur; tonjolan manik lama di dasar alur diratakan dulu agar tidak dobel
+def _flatten_groove(kname,pls,RAD=0.0085,IT=14):
+    o=bpy.data.objects[kname]; me=o.data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    nm=np.zeros(NV*3); me.vertices.foreach_get('normal',nm); nm=nm.reshape(-1,3)
+    ps=[]
+    for pl in pls:
+        sg=np.linalg.norm(np.diff(pl,axis=0),axis=1); cu=np.r_[0,np.cumsum(sg)]; t=np.arange(0,cu[-1],0.002)
+        ps.append(np.stack([np.interp(t,cu,pl[:,k]) for k in range(3)],1))
+    ps=np.vstack(ps); dist=np.full(NV,9.0)
+    for i in range(0,NV,4000):
+        dd=np.linalg.norm(co[i:i+4000,None,:]-ps[None,:,:],axis=2).min(1); dist[i:i+4000]=dd
+    u=np.clip(1-dist/RAD,0,1); w=u*u*(3-2*u)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    deg=np.bincount(ed.ravel(),minlength=NV).astype(float)
+    for _ in range(IT):
+        sm=np.zeros_like(co); np.add.at(sm,ed[:,0],co[ed[:,1]]); np.add.at(sm,ed[:,1],co[ed[:,0]]); sm/=np.maximum(deg,1)[:,None]
+        dn=((sm-co)*nm).sum(1); co=co+(0.5*w*dn)[:,None]*nm
+    me.vertices.foreach_set('co',co.ravel()); me.update(); log('legrest ratakan',kname,int((w>0).sum()))
+if os.environ.get('STITCH','1')=='1' and os.environ.get('LEGSTITCH','1')=='1':
+    for _t,_kn,_nn in (('R','Footrest_Kanan_Bantalan','Jahitan_Legrest_Kanan'),('L','Footrest_Kiri_Bantalan','Jahitan_Legrest_Kiri')):
+        _d=np.load(P+f'src/stitch_leg{_t}.npz'); _pl=[_d[k] for k in _d.files]
+        _flatten_groove(_kn,_pl)
+        _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,minlen=0.03,offs=(-0.0045,0.0045)); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
