@@ -716,6 +716,17 @@ def _band_normals(kname,mirror,X0=0.24,X1=1.10,NI=60):
     me.normals_split_custom_set([tuple(v) for v in nn]); me.update(); log('band_normals',kname,len(act))
 if os.environ.get('BANDN','1')=='1': _band_normals('Kursi_Kiri',True); _band_normals('Kursi_Kanan',False)
 
+# ---- benang jahitan: deretan jahitan putus-putus bersih mengikuti alur (garis dari src/stitch_lines.py, titik manik tekstur -> garis halus), menempel di kulit
+if os.environ.get('STITCH','1')=='1':
+    sys.path.insert(0,P+'src')
+    from stitch_dashes import make_stitches
+    _sm=bpy.data.materials.new('leather_stitch'); _sm.use_nodes=True
+    _b=[n for n in _sm.node_tree.nodes if n.type=='BSDF_PRINCIPLED'][0]
+    _b.inputs['Base Color'].default_value=(0.80,0.74,0.58,1); _b.inputs['Roughness'].default_value=0.7; _b.inputs['Metallic'].default_value=0
+    _sm.diffuse_color=(0.80,0.74,0.58,1)
+    for _t,_kn,_nn in (('L','Kursi_Kiri','Jahitan_Kiri'),('R','Kursi_Kanan','Jahitan_Kanan')):
+        _d=np.load(P+f'src/stitch_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn,_sm)
+        keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):

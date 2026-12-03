@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulator 3D - Twin Captain Seat (Dummy)</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261203d" as="fetch" crossorigin>
+<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261203e" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -454,7 +454,6 @@ function applyColor(key, hex){
   state.c[key] = hex;
   if (key === 'stitch') {
     THREAD.uThread.value.set(hex);
-    leatherPairs().forEach(([k, m]) => { if (!state.c[k]) tintMode(m, DEFAULT_COLORS[k]); });
     update(); toast('Warna Jahitan diubah'); return;
   }
   (matRefs[key]||[]).forEach(m => {
@@ -469,7 +468,6 @@ function resetPart(key){
   delete state.c[key];
   if (key === 'stitch') {
     THREAD.uThread.value.set('#e9ddc2');
-    if (!['main','pattern','accent'].some(k => state.c[k])) leatherPairs().forEach(([k, m]) => origMode(m));
     update(); return;
   }
   (matRefs[key]||[]).forEach((m, i) => {
@@ -688,7 +686,7 @@ function threadify(m){
 const threadMats = [];
 function syncThread(){
   threadMats.forEach(m => {
-    if (state.c.main) m.color.set(state.c.main).multiplyScalar(0.72); else m.color.set(m.userData.origColor);
+    m.color.set(state.c.stitch || '#e9ddc2');   /* benang = geometri jahitan putus-putus (material leather_stitch) */
     if (m.map) { m.map = null; m.needsUpdate = true; }
   });
 }
@@ -798,7 +796,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261203d',
+loader.load('assets/twin-seat-meshy.glb?v=20261203e',
   async gltf => {
     model = gltf.scene;
 
