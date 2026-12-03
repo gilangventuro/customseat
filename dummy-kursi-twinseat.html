@@ -397,11 +397,15 @@ const PARTS3D = [
     mat:['part_cupholder'], pal:ACC3},
   {key:'wood', label:'Kayu Armrest', desc:'Panel kayu di armrest: pilih kayu original atau grey gelap motif kayu',
     mat:['satinfinishwalnut','satinfinishwalnut.001'], pal:[['Grey Gelap Motif Kayu','#8c9096']], woodMode:true},
+  {key:'armbesar', label:'Armrest Besar', desc:'Badan berukir armrest besar (kiri luar & kanan luar)',
+    mat:['armbesar_badan'], pal:LEATHER, needBig:true},
+  {key:'armbesar_atas', label:'Armrest Besar · Atas', desc:'Tutup atas armrest besar (cup holder & panel)',
+    mat:['armbesar_atas'], pal:LEATHER, needBig:true},
 ];
 /* material mesh lantai/backdrop bawaan file export — tidak ada pada model ini */
 const STRIP_MATERIALS = [];
 /* warna bawaan kursi: kulit utama tan/karamel, motif berlian coklat karat, list aksen putih, handle coklat karat, cup holder oranye */
-const DEFAULT_COLORS = {main:'#bb8450', pattern:'#b4552a', accent:'#f6f4ef', handle:'#c0592a', cupholder:'#f07a24'};
+const DEFAULT_COLORS = {main:'#bb8450', pattern:'#b4552a', accent:'#f6f4ef', handle:'#c0592a', cupholder:'#f07a24', armbesar:'#bb8450', armbesar_atas:'#1b1c1f'};
 
 const allPal = [...LEATHER];
 const nameOf = (hex, pal) => { if(!hex) return 'Warna asli'; const f=(pal||[]).find(p=>p[1]===hex.toLowerCase())||allPal.find(p=>p[1]===hex.toLowerCase()); return f?f[0]:'Custom'; };
@@ -416,7 +420,7 @@ const PRESETS3D = [
   {name:'Cognac',      c:{main:'#3c2a21', pattern:'#8b4a22', accent:'#8b4a22'}},
 ];
 
-const state = {c:{}, open:'body', studio:false};
+const state = {c:{}, open:'body', studio:false, big:false};
 const matRefs = {}, origHex = {}, origEmissive = {};
 
 /* ---------- cahaya seleksi saat bagian dipilih ---------- */
@@ -486,6 +490,7 @@ const partsEl = document.getElementById('parts');
 function renderParts(){
   partsEl.innerHTML = '';
   PARTS3D.forEach(p => {
+    if (p.needBig && !state.big) return;   /* warna armrest besar hanya tampil saat armrest besar dipasang */
     if (!p.thread && !(matRefs[p.key]||[]).length) return;   /* bagian tanpa material di model (mis. jahitan) tidak ditampilkan */
     const hex = state.c[p.key];
     const el = document.createElement('div'); el.className = 'part'+(state.open===p.key?' open':'');
@@ -617,8 +622,19 @@ const ACC = [
   {key:'handrest_tengah', label:'Armrest Tengah', match:'Handrest_Tengah', kind:'mid'},
   {key:'handrest_kanan', label:'Armrest Kanan', match:'Handrest_Kanan', skip:'Tuas', kind:'hand'}   /* tuas (stick merah) tetap terpasang saat armrest kanan dilepas */,
   {key:'footrest', label:'Legrest', match:'Footrest_', kind:'foot'},   /* kiri & kanan lepas bersamaan */
+  /* armrest besar: pengganti armrest luar (kiri-luar & kanan-luar); awalnya tidak terpasang. tuas kanan ikut menyingkir saat armrest besar dipasang */
+  {key:'besar_kiri',  match:'ArmBesar_Kiri',  kind:'hand', hidden:true, start:1},
+  {key:'besar_kanan', match:'ArmBesar_Kanan', kind:'hand', hidden:true, start:1},
+  {key:'tuas_kanan',  match:'Handrest_Kanan_Tuas', kind:'hand', hidden:true},
 ];
-ACC.forEach(a => { a.nodes = []; a.base = []; a.dir = new THREE.Vector3(); a.target = 0; a.progress = 0; });
+ACC.forEach(a => { a.nodes = []; a.base = []; a.dir = new THREE.Vector3(); a.target = a.progress = a.start || 0; });
+const accBy = k => ACC.find(x => x.key === k);
+/* pasang/lepas armrest besar: armrest luar biasa menyingkir, armrest besar meluncur masuk (dan sebaliknya) */
+function setBig(on){
+  state.big = !!on;
+  ['besar_kiri','besar_kanan'].forEach(k => accBy(k).target = on ? 0 : 1);
+  ['handrest_kiri','handrest_kanan','tuas_kanan'].forEach(k => accBy(k).target = on ? 1 : 0);
+}
 function setupAccessories(){
   ACC.forEach(a => {
     a.nodes = []; a.base = [];
@@ -655,19 +671,27 @@ function updateAccessories(){
   });
 }
 function renderAcc(){
-  const list = ACC.filter(a => a.nodes.length);
+  const list = ACC.filter(a => a.nodes.length && !a.hidden);
   if (!list.length) return;
+  const hasBig = accBy('besar_kiri').nodes.length > 0;
   const open = state.open === 'acc';
-  const off = list.filter(a => a.target).length;
+  const off = list.filter(a => a.target && !(state.big && (a.key==='handrest_kiri' || a.key==='handrest_kanan'))).length;
   const el = document.createElement('div'); el.className = 'part'+(open?' open':'');
   el.innerHTML = `<button class="part-row"><span class="acc-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M12 4v6M5 14h14M7 14v6M17 14v6"/></svg></span>
     <span class="t"><b>Aksesori</b><small>${off?off+' dilepas':'Semua terpasang'}</small></span>
     <svg class="chev" width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></button>
-    <div class="part-body"><div class="acc-list">${list.map(a => `<div class="acc-row"><span>${a.label}</span><button class="acc-btn ${a.target?'on':''}" data-k="${a.key}">${a.target?'Pasang':'Lepas'}</button></div>`).join('')}</div>
+    <div class="part-body"><div class="acc-list">${list.map(a => `<div class="acc-row"><span>${a.label}</span><button class="acc-btn ${a.target?'on':''}" data-k="${a.key}">${a.target?'Pasang':'Lepas'}</button></div>`).join('')}${hasBig?`<div class="acc-row"><span>Armrest Besar</span><button class="acc-btn ${state.big?'':'on'}" data-k="besar">${state.big?'Lepas':'Pasang'}</button></div>`:''}</div>
       <button class="acc-all">${off===list.length?'Pasang semua':'Lepas semua'}</button></div>`;
   el.querySelector('.part-row').onclick = () => { state.open = open ? null : 'acc'; renderParts(); };
-  el.querySelectorAll('.acc-btn').forEach(b => b.onclick = () => { const a = ACC.find(x => x.key === b.dataset.k); a.target = a.target ? 0 : 1; renderParts(); });
-  el.querySelector('.acc-all').onclick = () => { const to = off===list.length ? 0 : 1; list.forEach(a => a.target = to); renderParts(); };
+  el.querySelectorAll('.acc-btn').forEach(b => b.onclick = () => {
+    if (b.dataset.k === 'besar') { setBig(!state.big); renderParts(); return; }
+    const a = accBy(b.dataset.k); a.target = a.target ? 0 : 1;
+    /* armrest luar biasa dipasang lagi -> armrest besar di sisi itu mundur */
+    if (!a.target && a.key==='handrest_kiri') accBy('besar_kiri').target = 1;
+    if (!a.target && a.key==='handrest_kanan') { accBy('besar_kanan').target = 1; accBy('tuas_kanan').target = 0; }
+    state.big = accBy('besar_kiri').target === 0 || accBy('besar_kanan').target === 0;
+    renderParts(); });
+  el.querySelector('.acc-all').onclick = () => { const to = off===list.length ? 0 : 1; list.forEach(a => a.target = to); ['besar_kiri','besar_kanan'].forEach(k => accBy(k).target = 1); accBy('tuas_kanan').target = to; state.big = false; renderParts(); };
   partsEl.appendChild(el);
 }
 /* benang jahitan (fitur warnanya sementara dimatikan): ikut warna Kulit Utama sedikit lebih gelap, supaya garis jahitan tampak halus dan tidak seperti kotoran di warna terang */
@@ -799,6 +823,9 @@ function makeNetTexture(){
 loader.load('assets/twin-seat-meshy.glb?v=20261203f',
   async gltf => {
     model = gltf.scene;
+    /* armrest besar (file terpisah, kerangka koordinat sama dengan model utama); gagal muat tidak mengganggu model utama */
+    let bigScene = null;
+    try { bigScene = (await loader.loadAsync('assets/armrest-besar.glb?v=20261203g')).scene; } catch (e) { console.warn('armrest besar gagal dimuat', e); }
 
     /* buang mesh lantai/backdrop raksasa bawaan file export (bukan bagian kursi) */
     const toStrip = [];
@@ -820,6 +847,10 @@ loader.load('assets/twin-seat-meshy.glb?v=20261203f',
     const netMat = new THREE.MeshStandardMaterial({ map: makeNetTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
     model.traverse(n => { if (n.isMesh && n.name.endsWith('_Net')) n.material = netMat; });
 
+    if (bigScene) {   /* ditambahkan SETELAH model dipusatkan, jadi tidak mengubah kerangka kamera */
+      bigScene.traverse(n => { if (n.isMesh) { n.castShadow = false; n.receiveShadow = false; (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => { m.side = THREE.DoubleSide; }); } });
+      [...bigScene.children].forEach(c => model.add(c));
+    }
     const radius = Math.max(size.x, size.y, size.z) * 0.5 || 100;
     const dist = radius / Math.sin((camera.fov * Math.PI/180) / 2) * 1.36;
     camera.position.set(dist*0.48, dist*0.42, dist*0.84);
@@ -844,6 +875,7 @@ loader.load('assets/twin-seat-meshy.glb?v=20261203f',
     layoutBus(size, center, box);
 
     setupAccessories();
+    ACC.forEach(a => { if (a.start) a.nodes.forEach((n, i) => { n.visible = false; }); });
     PARTS3D.forEach(p => { matRefs[p.key] = []; origMap[p.key] = []; });
     model.traverse(n => {
       if (!n.isMesh) return;
