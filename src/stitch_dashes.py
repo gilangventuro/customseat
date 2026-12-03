@@ -5,7 +5,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 def make_stitches(seat, polylines, name, mat, pitch=0.0075, length=0.0052, width=0.0021, lift=0.0007, depth=0.0006, maxdist=0.02, minlen=0.07, only='pattern', margin=0.008, offs=(0.0,)):
     dg=bpy.context.evaluated_depsgraph_get(); bv=BVHTree.FromObject(seat.evaluated_get(dg),dg)
-    slot_ok=[bool(sl.material) and (only in sl.material.name) for sl in seat.material_slots]; polys=seat.data.polygons
+    slot_ok=[bool(sl.material) and (only is None or only in sl.material.name) for sl in seat.material_slots]; polys=seat.data.polygons
     V=[]; F=[]
     def inside(p,nn,tt):
         if only is None: return True

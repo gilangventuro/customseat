@@ -3,7 +3,7 @@
 import numpy as np, sys
 sys.path.insert(0,'src')
 import stitch_lines as sl
-ZONE={'R':(0.45,0.96),'L':(0.0685-0.96,0.0685-0.45)}   # hanya area motif berlian di tengah (pinggir bolster tidak dijahit)
+ZONE={'R':(0.435,0.978),'L':(0.0685-0.978,0.0685-0.435)}   # hanya area motif berlian di tengah (pinggir bolster tidak dijahit)
 if __name__=='__main__':
     d=np.load('_tmp_lg1.npz'); sl.R=0.011
     for t in 'RL':
