@@ -527,7 +527,7 @@ def _snap_to_panel(kname,pname,C=(-0.085,-0.59,0.855),RD=(0.06,0.06,0.06),D=0.01
 if os.environ.get('SNAP','1')=='1': _snap_to_panel('Kursi_Kiri','Sandaran_Belakang_Kiri_02')
 # ---- pita kulit di bawah cangkang belakang (kedua kursi): cekungan/lubang kecil bersudut yang tampak sebagai bercak hitam dihaluskan.
 #      Hanya koordinat Y (arah menonjol pita) yang dihaluskan dengan Laplace edge berulang pada subset vertex; X/Z tetap -> tidak "kusut". Jahitan bibir panel (z>0.805) tidak disentuh.
-def _fix_band(kname,mirror,X0=0.24,X1=1.10,Z0=0.64,Z1=0.805,IT=int(os.environ.get('BNDIT','800')),NEG=0.03,CAP=0.03):
+def _fix_band(kname,mirror,X0=0.24,X1=1.10,Z0=0.66,Z1=0.86,IT=int(os.environ.get('BNDIT','1500')),NEG=0.03,CAP=0.03):
     me=bpy.data.objects[kname].data; NV=len(me.vertices)
     co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
     ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
@@ -696,6 +696,25 @@ def _side_nsmooth(kname,mirror,IT=int(os.environ.get('NBIG','300')),DET=int(os.e
     me.normals_split_custom_set([tuple(v) for v in nn]); me.update()
     log('side_nsmooth',kname,int((w>0).sum()),float(np.abs(dn).max()))
 if os.environ.get('NNORM','0')=='1' and RAW: _side_nsmooth('Kursi_Kiri',True); _side_nsmooth('Kursi_Kanan',False)
+
+# ---- normal halus pada pita bawah cangkang (kedua kursi): bintik bayangan dari normal vertex yang kasar dihilangkan; hanya normal, geometri tetap
+def _band_normals(kname,mirror,X0=0.24,X1=1.10,NI=60):
+    me=bpy.data.objects[kname].data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    sm=lambda u:u*u*(3-2*u); xs=(0.049-co[:,0]) if mirror else co[:,0]
+    wn=sm(np.clip((xs-X0+0.05)/0.05,0,1))*sm(np.clip((X1+0.05-xs)/0.05,0,1))*sm(np.clip((co[:,2]-0.64)/0.02,0,1))*sm(np.clip((0.92-co[:,2])/0.02,0,1))*sm(np.clip((co[:,1]+0.62)/0.04,0,1))
+    act=np.nonzero(wn>0)[0]; inreg=wn>0; em=inreg[ed[:,0]]|inreg[ed[:,1]]; es=ed[em]; ids=np.unique(es.ravel()); mp=-np.ones(NV,dtype=np.int64); mp[ids]=np.arange(len(ids))
+    e0=mp[es[:,0]]; e1=mp[es[:,1]]
+    vn=np.array([tuple(v.normal) for v in me.vertices]); c2=vn[ids].copy(); ws=wn[ids]; cnt=np.bincount(np.concatenate([e0,e1]),minlength=len(ids)).astype(float); cnt[cnt==0]=1
+    for _ in range(NI):
+        ns=np.zeros_like(c2); np.add.at(ns,e0,c2[e1]); np.add.at(ns,e1,c2[e0]); c2=c2+(ws*0.5)[:,None]*(ns/cnt[:,None]-c2)
+    full=vn.copy(); full[ids]=c2; full/=np.maximum(np.linalg.norm(full,axis=1,keepdims=True),1e-9)
+    lv=np.zeros(len(me.loops),dtype=np.int64); me.loops.foreach_get('vertex_index',lv)
+    cn=np.array([tuple(n.vector) for n in me.corner_normals]); f=wn[lv][:,None]
+    nn=cn*(1-f)+full[lv]*f; nn/=np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-9)
+    me.normals_split_custom_set([tuple(v) for v in nn]); me.update(); log('band_normals',kname,len(act))
+if os.environ.get('BANDN','1')=='1': _band_normals('Kursi_Kiri',True); _band_normals('Kursi_Kanan',False)
 
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
