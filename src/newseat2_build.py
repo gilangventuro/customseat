@@ -509,6 +509,22 @@ def _fix_tongue(kname,C=(-0.07,-0.595,0.855),RD=(0.05,0.05,0.05),R=0.02,IT=14,CA
     dv=cur-co; L=np.linalg.norm(dv,axis=1,keepdims=True); dv*=np.minimum(1,CAP/np.maximum(L,1e-9))
     me.vertices.foreach_set('co',(co+dv).ravel()); me.update(); log('fix_tongue',kname,len(reg),float(np.linalg.norm(dv,axis=1).max()))
 if os.environ.get('TONGUE','1')=='1': _fix_tongue('Kursi_Kiri')
+# ---- pita kulit di bawah cangkang belakang (kedua kursi): cekungan/lubang kecil bersudut yang tampak sebagai bercak hitam dihaluskan.
+#      Hanya koordinat Y (arah menonjol pita) yang dihaluskan dengan Laplace edge berulang pada subset vertex; X/Z tetap -> tidak "kusut". Jahitan bibir panel (z>0.805) tidak disentuh.
+def _fix_band(kname,mirror,X0=0.24,X1=1.10,Z0=0.64,Z1=0.805,IT=int(os.environ.get('BNDIT','800')),NEG=0.03,CAP=0.03):
+    me=bpy.data.objects[kname].data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    ed=np.zeros(len(me.edges)*2,dtype=np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2)
+    sm=lambda u:u*u*(3-2*u)
+    xs=(0.049-co[:,0]) if mirror else co[:,0]
+    w=sm(np.clip((xs-X0)/0.05,0,1))*sm(np.clip((X1-xs)/0.05,0,1))*sm(np.clip((co[:,2]-Z0)/0.02,0,1))*sm(np.clip((Z1-co[:,2])/0.02,0,1))*sm(np.clip((co[:,1]+0.62)/0.04,0,1))
+    inreg=w>0; em=inreg[ed[:,0]]|inreg[ed[:,1]]; es=ed[em]; ids=np.unique(es.ravel()); mp=-np.ones(NV,dtype=np.int64); mp[ids]=np.arange(len(ids))
+    e0=mp[es[:,0]]; e1=mp[es[:,1]]; cc=co[ids].copy(); ws=w[ids]; cnt=np.bincount(np.concatenate([e0,e1]),minlength=len(ids)).astype(float); cnt[cnt==0]=1
+    for _ in range(IT):
+        ns=np.zeros_like(cc); np.add.at(ns,e0,cc[e1]); np.add.at(ns,e1,cc[e0]); cc=cc+(ws*0.5)[:,None]*(ns/cnt[:,None]-cc)
+    new=co.copy(); new[ids,1]+=np.clip(cc[:,1]-co[ids,1],-NEG,CAP)
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('fix_band',kname,int(inreg.sum()),float(np.abs(new-co).max()))
+if os.environ.get('BAND','1')=='1': _fix_band('Kursi_Kiri',True); _fix_band('Kursi_Kanan',False)
 if os.environ.get('SKIRT','0')=='1': _fix_skirt('Kursi_Kiri',True); _fix_skirt('Kursi_Kanan',False)
 if os.environ.get('CORNER2','1')=='1': _fix_corner2('Kursi_Kiri',True); _fix_corner2('Kursi_Kanan',False)
 def _deepen(kname,x0,x1,z0,z1,IT=4,A=1.3,CAP=0.0035):
