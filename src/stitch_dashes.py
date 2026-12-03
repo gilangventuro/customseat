@@ -3,9 +3,17 @@
 import bpy, bmesh, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-def make_stitches(seat, polylines, name, mat, pitch=0.0075, length=0.0052, width=0.0021, lift=0.0007, depth=0.0006, maxdist=0.012, minlen=0.07):
+def make_stitches(seat, polylines, name, mat, pitch=0.0075, length=0.0052, width=0.0021, lift=0.0007, depth=0.0006, maxdist=0.02, minlen=0.07, only='pattern', margin=0.008):
     dg=bpy.context.evaluated_depsgraph_get(); bv=BVHTree.FromObject(seat.evaluated_get(dg),dg)
+    slot_ok=[bool(sl.material) and (only in sl.material.name) for sl in seat.material_slots]; polys=seat.data.polygons
     V=[]; F=[]
+    def inside(p,nn,tt):
+        if only is None: return True
+        sd=np.cross(nn,tt); sd/=np.linalg.norm(sd)+1e-12
+        for q in (p,p+sd*margin,p-sd*margin,p+tt*margin,p-tt*margin):
+            loc,nor,idx,d=bv.find_nearest(Vector(q))
+            if loc is None or not slot_ok[polys[idx].material_index]: return False
+        return True
     def snap(p):
         loc,nor,idx,d=bv.find_nearest(Vector(p))
         if loc is None or d>maxdist: return None
@@ -22,7 +30,9 @@ def make_stitches(seat, polylines, name, mat, pitch=0.0075, length=0.0052, width
             (pa,na),(pb,nb)=sa,sb
             t=pb-pa; tl=np.linalg.norm(t)
             if tl<1e-6: continue
-            t/=tl; base=len(V); rows=[]
+            t/=tl
+            if not (inside(pa,na,t) and inside(pb,nb,t)): continue
+            base=len(V); rows=[]
             for p,nn in ((pa,na),(pb,nb)):
                 tt=t-np.dot(t,nn)*nn; tt/=np.linalg.norm(tt)+1e-12; sd=np.cross(nn,tt); sd/=np.linalg.norm(sd)+1e-12
                 top=p+nn*lift; bot=p-nn*depth

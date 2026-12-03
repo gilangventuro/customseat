@@ -105,6 +105,14 @@ def smooth(pl,step=0.0015,sig=0.014,ANG=38,WIN=0.016):
             else: i+=1
     cut.append(n-1)
     return [_sm_seg(q[c0:c1+1],step,sig) for c0,c1 in zip(cut[:-1],cut[1:])]
+def straighten(c,RMS=0.0075,MAXD=0.016,MINL=0.04):
+    # potongan yang hampir lurus (sisa goyangan scan) diganti garis lurus hasil kuadrat terkecil; ujung tetap pada proyeksi ujung lama
+    if len(c)<6 or plen(c)<MINL: return c
+    m=c.mean(0); u,sv,vt=np.linalg.svd(c-m,full_matrices=False); d=vt[0]
+    dev=np.linalg.norm((c-m)-np.outer((c-m)@d,d),axis=1)
+    if np.sqrt((dev**2).mean())>RMS or dev.max()>MAXD: return c
+    t0=(c[0]-m)@d; t1=(c[-1]-m)@d; n=max(2,int(abs(t1-t0)/0.0015))
+    return np.array([m+d*(t0+(t1-t0)*k/n) for k in range(n+1)])
 def plen(c): return float(np.linalg.norm(np.diff(c,axis=0),axis=1).sum())
 def bridge(chains,GAP=0.07,ANG=28):
     # sambung ujung-ujung rantai yang hampir sejajar & berdekatan (manik di scan kadang putus-putus)
@@ -137,7 +145,7 @@ if __name__=='__main__':
         co=d[t+'co']; nm=d[t+'nm']
         front=((co[:,2]>1.05)&(nm[:,1]<-0.25))|((co[:,2]<=1.05)&((nm[:,2]>0.25)|(nm[:,1]<-0.25)))
         P=contract(co[front]); ch=build(P); sm=[x for c in ch for x in smooth(c)]
-        sm=[c for c in sm if plen(c)>=0.06]
+        sm=[c for c in sm if plen(c)>=0.06]; sm=[straighten(c) for c in sm]
         br=bridge(sm); allc=sm+br
         print(t,'rantai',len(sm),'jembatan',len(br),'panjang total m',sum(plen(c) for c in allc))
         np.savez(f'src/stitch_{t}.npz',**{f'c{i}':c for i,c in enumerate(allc)})
