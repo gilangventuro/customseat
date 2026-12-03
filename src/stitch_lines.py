@@ -16,7 +16,7 @@ def contract(P,it=40):
         dl=mean-P; dl=dl-(dl*e1).sum(1,keepdims=True)*e1
         P=P+0.6*dl
     return P
-def build(P,S=0.004,LINK=0.017,SPUR=0.03,MINLEN=0.06):
+def build(P,S=0.004,LINK=0.017,SPUR=0.075,MINLEN=0.06,CONN=0.04):
     g=np.floor(P/S).astype(np.int64); _,inv=np.unique(g,axis=0,return_inverse=True); inv=inv.ravel(); nn=inv.max()+1
     N=np.zeros((nn,3)); np.add.at(N,inv,P); N/=np.bincount(inv)[:,None]
     tr=cKDTree(N); pr=np.array(sorted(tr.query_pairs(LINK)))
@@ -53,6 +53,7 @@ def build(P,S=0.004,LINK=0.017,SPUR=0.03,MINLEN=0.06):
             path=[s,q]; seen.add((s,q)); seen.add((q,s)); prev,cur=s,q
             while deg(cur)==2:
                 nx=[z for z in adj[cur] if z!=prev][0]; seen.add((cur,nx)); seen.add((nx,cur)); path.append(nx); prev,cur=cur,nx
+            if deg(s)>=3 and deg(cur)>=3 and sum(L(a,b) for a,b in zip(path[:-1],path[1:]))<CONN: continue   # penghubung pendek antar dua garis sejajar dibuang
             chains.append(path)
     for s in range(nn):   # lingkaran murni
         if deg(s)==2 and not any((s,q) in seen for q in adj[s]):
@@ -139,14 +140,74 @@ def bridge(chains,GAP=0.07,ANG=28):
         pa=ends[a][2]; pb=ends[b][2]; n=max(2,int(np.linalg.norm(pb-pa)/0.0015))
         out.append(np.array([pa+(pb-pa)*k/n for k in range(n+1)]))
     return out
+def join(chains,TOL=1e-5):
+    # sambung rantai yang ujungnya berhimpit (hasil bridge) menjadi satu garis panjang; hanya pada ujung yang berpasangan tunggal
+    ends={}
+    for i,c in enumerate(chains):
+        for e,p in ((0,c[0]),(1,c[-1])): ends.setdefault(tuple(np.round(p/TOL).astype(np.int64)),[]).append((i,e))
+    nxt={}
+    for k,v in ends.items():
+        if len(v)==2 and v[0][0]!=v[1][0]: nxt[v[0]]=v[1]; nxt[v[1]]=v[0]
+    used=set(); out=[]
+    for i,c in enumerate(chains):
+        if i in used: continue
+        # mundur ke awal rantai gabungan
+        cur,fe=i,0; seen={i}
+        while (cur,fe) in nxt and nxt[(cur,fe)][0] not in seen:
+            j,e=nxt[(cur,fe)]; seen.add(j); cur,fe=j,1-e
+        # maju dari awal
+        path=[]; cur_i,ent=cur,fe
+        while True:
+            used.add(cur_i); seg=chains[cur_i] if ent==0 else chains[cur_i][::-1]; path.append(seg)
+            ex=1-ent
+            if (cur_i,ex) in nxt and nxt[(cur_i,ex)][0] not in used: cur_i,ent=nxt[(cur_i,ex)]
+            else: break
+        out.append(np.vstack([path[0]]+[q[1:] for q in path[1:]]))
+    return out
+def _rdp(P,tol):
+    keep=np.zeros(len(P),bool); keep[0]=keep[-1]=True; st=[(0,len(P)-1)]
+    while st:
+        a,b=st.pop()
+        if b<=a+1: continue
+        d=P[b]-P[a]; L=np.linalg.norm(d)
+        q=P[a+1:b]-P[a]
+        dev=np.linalg.norm(q,axis=1) if L<1e-9 else np.linalg.norm(q-np.outer(q@d/L**2,d),axis=1)
+        k=int(np.argmax(dev))
+        if dev[k]>tol: keep[a+1+k]=True; st+=[(a,a+1+k),(a+1+k,b)]
+    return P[keep]
+def finish(c,TOL=0.005,SHARP=32,STEP=0.0015):
+    # garis lurus: sederhanakan (RDP) lalu bulatkan sudut landai (Chaikin) tapi pertahankan sudut tajam motif
+    if len(c)<4: return c
+    d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(c,axis=0),axis=1))]
+    if d[-1]<0.02: return c
+    P=_rdp(c,TOL)
+    for _ in range(2):   # kait kecil di ujung (segmen ujung pendek yang menekuk tajam) dibuang
+        if len(P)>=4:
+            for end in (0,1):
+                Q=P if end==0 else P[::-1]
+                s0=np.linalg.norm(Q[1]-Q[0]); a=Q[1]-Q[0]; b=Q[2]-Q[1]
+                ang=np.degrees(np.arccos(np.clip(a@b/(np.linalg.norm(a)*np.linalg.norm(b)+1e-12),-1,1)))
+                if s0<0.03 and ang>40: Q=Q[1:]; P=Q if end==0 else Q[::-1]
+    for _ in range(3):
+        if len(P)<3: break
+        a=P[1:-1]-P[:-2]; b=P[2:]-P[1:-1]
+        cs=(a*b).sum(1)/(np.linalg.norm(a,axis=1)*np.linalg.norm(b,axis=1)+1e-12); ang=np.degrees(np.arccos(np.clip(cs,-1,1)))
+        Q=[P[0]]
+        for i in range(1,len(P)-1):
+            if ang[i-1]>=SHARP: Q.append(P[i])
+            else: Q+=[0.75*P[i]+0.25*P[i-1],0.75*P[i]+0.25*P[i+1]]
+        Q.append(P[-1]); P=np.array(Q)
+    seg=np.linalg.norm(np.diff(P,axis=0),axis=1); cum=np.r_[0,np.cumsum(seg)]
+    t=np.arange(0,cum[-1],STEP); t=np.r_[t,cum[-1]]
+    return np.stack([np.interp(t,cum,P[:,k]) for k in range(3)],1)
 if __name__=='__main__':
     d=np.load('_tmp_jbeads2.npz')
     for t in 'LR':
         co=d[t+'co']; nm=d[t+'nm']
         front=((co[:,2]>1.05)&(nm[:,1]<-0.25))|((co[:,2]<=1.05)&((nm[:,2]>0.25)|(nm[:,1]<-0.25)))
         P=contract(co[front]); ch=build(P); sm=[x for c in ch for x in smooth(c)]
-        sm=[c for c in sm if plen(c)>=0.06]; sm=[straighten(c) for c in sm]
-        br=bridge(sm); allc=sm+br
+        sm=[c for c in sm if plen(c)>=0.06]
+        br=bridge(sm); allc=[finish(c) for c in join(sm+br)]; allc=[c for c in allc if plen(c)>=0.06]
         print(t,'rantai',len(sm),'jembatan',len(br),'panjang total m',sum(plen(c) for c in allc))
         np.savez(f'src/stitch_{t}.npz',**{f'c{i}':c for i,c in enumerate(allc)})
         np.savez(f'_tmp_jlines_{t}.npz',**{f'c{i}':c for i,c in enumerate(allc)})
