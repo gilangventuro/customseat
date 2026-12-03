@@ -509,6 +509,22 @@ def _fix_tongue(kname,C=(-0.07,-0.595,0.855),RD=(0.05,0.05,0.05),R=0.02,IT=14,CA
     dv=cur-co; L=np.linalg.norm(dv,axis=1,keepdims=True); dv*=np.minimum(1,CAP/np.maximum(L,1e-9))
     me.vertices.foreach_set('co',(co+dv).ravel()); me.update(); log('fix_tongue',kname,len(reg),float(np.linalg.norm(dv,axis=1).max()))
 if os.environ.get('TONGUE','1')=='1': _fix_tongue('Kursi_Kiri')
+# ---- ujung lidah kulit menempel ke tepi panel: titik kulit yang <12 mm dari permukaan panel ditarik ke permukaan panel (tenggelam 2 mm) -> batas kulit/panel mengikuti kontur panel, tanpa gigi
+def _snap_to_panel(kname,pname,C=(-0.085,-0.59,0.855),RD=(0.06,0.06,0.06),D=0.012,SINK=0.002):
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    me=bpy.data.objects[kname].data; NV=len(me.vertices)
+    co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    sm=lambda u:u*u*(3-2*u)
+    w=sm(np.clip((1-np.sqrt((((co-np.array(C))/np.array(RD))**2).sum(1)))*2,0,1))
+    dg=bpy.context.evaluated_depsgraph_get(); bv=BVHTree.FromObject(bpy.data.objects[pname].evaluated_get(dg),dg)
+    new=co.copy(); n=0
+    for i in np.nonzero(w>0)[0]:
+        loc,nor,idx,dist=bv.find_nearest(Vector(co[i]))
+        if loc is not None and dist<D:
+            tgt=np.array(loc)-np.array(nor)*SINK; new[i]=co[i]+w[i]*sm(np.clip((D-dist)/(D*0.5),0,1))*(tgt-co[i]); n+=1
+    me.vertices.foreach_set('co',new.ravel()); me.update(); log('snap_panel',kname,n,float(np.abs(new-co).max()))
+if os.environ.get('SNAP','1')=='1': _snap_to_panel('Kursi_Kiri','Sandaran_Belakang_Kiri_02')
 # ---- pita kulit di bawah cangkang belakang (kedua kursi): cekungan/lubang kecil bersudut yang tampak sebagai bercak hitam dihaluskan.
 #      Hanya koordinat Y (arah menonjol pita) yang dihaluskan dengan Laplace edge berulang pada subset vertex; X/Z tetap -> tidak "kusut". Jahitan bibir panel (z>0.805) tidak disentuh.
 def _fix_band(kname,mirror,X0=0.24,X1=1.10,Z0=0.64,Z1=0.805,IT=int(os.environ.get('BNDIT','800')),NEG=0.03,CAP=0.03):
