@@ -725,7 +725,7 @@ if os.environ.get('STITCH','1')=='1':
     _b.inputs['Base Color'].default_value=(0.80,0.74,0.58,1); _b.inputs['Roughness'].default_value=0.7; _b.inputs['Metallic'].default_value=0
     _sm.diffuse_color=(0.80,0.74,0.58,1)
     for _t,_kn,_nn in (('L','Kursi_Kiri','Jahitan_Kiri'),('R','Kursi_Kanan','Jahitan_Kanan')):
-        _d=np.load(P+f'src/stitch_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn,_sm,length=0.0068,width=0.0044,lift=0.0014)
+        _d=np.load(P+f'src/stitch_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03)
         keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
 # ---- jahitan legrest: garis tengah alur (src/stitch_legrest.py) -> dua baris jahitan putus-putus di dasar alur; tonjolan manik lama di dasar alur diratakan dulu agar tidak dobel
 def _flatten_groove(kname,pls,RAD=0.0085,IT=14):
@@ -750,7 +750,7 @@ if os.environ.get('STITCH','1')=='1' and os.environ.get('LEGSTITCH','1')=='1':
     for _t,_kn,_nn in (('R','Footrest_Kanan_Bantalan','Jahitan_Legrest_Kanan'),('L','Footrest_Kiri_Bantalan','Jahitan_Legrest_Kiri')):
         _d=np.load(P+f'src/stitch_leg{_t}.npz'); _pl=[_d[k] for k in _d.files]
         _flatten_groove(_kn,_pl)
-        _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,minlen=0.03,offs=(-0.0045,0.0045)); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
+        _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
