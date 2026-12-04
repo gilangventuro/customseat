@@ -32,7 +32,7 @@ log('objek model',len(canon))
 # bahan bersufiks (.003/.004...) digabung ke satu bahan kanonik; dua kayu berbeda tetap dua
 WOODS={}
 # bahan CAD mentah (merah/biru/oranye terang) pada plat 30x30 & handle polos baru -> bahan situs yang sudah ada
-NEWMAT={'defaultplastic.010':'tuas_merah','defaultplastic.011':'aluminium','defaultplastic.012':'baja','defaultplastic.013':'baja'}
+NEWMAT={'defaultplastic.010':'tuas_merah','defaultplastic.011':'plastik_hitam','defaultplastic.012':'baja','defaultplastic.013':'baja'}
 def canon_mat(m):
     if m.name in NEWMAT: return NEWMAT[m.name]
     b=strip(m.name)
@@ -44,6 +44,7 @@ for m in list(bpy.data.materials):
     cm.setdefault(canon_mat(m),[]).append(m)
 canonmat={}
 for k,vs in cm.items():
+    vs=sorted(vs,key=lambda m:m.name in NEWMAT)   # bahan asli situs jadi 'main'; bahan CAD yang dipetakan hanya digabung ke dalamnya
     main=vs[0]
     for o in vs[1:]: o.user_remap(main)
     canonmat[k]=main
