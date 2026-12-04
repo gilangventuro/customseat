@@ -31,7 +31,10 @@ canon['Mesh_0.001']='Kursi_Kiri'; canon['Mesh_0.003']='Kursi_Kanan'
 log('objek model',len(canon))
 # bahan bersufiks (.003/.004...) digabung ke satu bahan kanonik; dua kayu berbeda tetap dua
 WOODS={}
+# bahan CAD mentah (merah/biru/oranye terang) pada plat 30x30 & handle polos baru -> bahan situs yang sudah ada
+NEWMAT={'defaultplastic.010':'tuas_merah','defaultplastic.011':'aluminium','defaultplastic.012':'baja','defaultplastic.013':'baja'}
 def canon_mat(m):
+    if m.name in NEWMAT: return NEWMAT[m.name]
     b=strip(m.name)
     if b=='satinfinishwalnut':
         WOODS.setdefault(m.name,len(WOODS)); return 'satinfinishwalnut' if WOODS[m.name]==0 else 'satinfinishwalnut.001'
