@@ -619,13 +619,13 @@ const ACC = [
   {key:'handrest_kiri',  label:'Armrest Kiri',  match:'Handrest_Kiri',  kind:'hand'},
   {key:'handrest_tengah', label:'Armrest Tengah', match:'Handrest_Tengah', kind:'mid'},
   {key:'handrest_kanan', label:'Armrest Kanan', match:'Handrest_Kanan', skip:'Tuas', kind:'hand'}   /* tuas (stick merah) tetap terpasang saat armrest kanan dilepas */,
-  {key:'footrest', label:'Legrest', match:'Footrest_', kind:'foot'},   /* kiri & kanan lepas bersamaan */
+  {key:'footrest', label:'Legrest', match:'Footrest_', alt:'Jahitan_Legrest', kind:'foot'},   /* jahitan legrest ikut lepas */   /* kiri & kanan lepas bersamaan */
 ];
 ACC.forEach(a => { a.nodes = []; a.base = []; a.dir = new THREE.Vector3(); a.target = 0; a.progress = 0; });
 function setupAccessories(){
   ACC.forEach(a => {
     a.nodes = []; a.base = [];
-    model.traverse(n => { if (n.isMesh && !(a.skip && (n.name.includes(a.skip) || (n.parent && n.parent!==model && n.parent.name.includes(a.skip)))) && (n.name.includes(a.match) || (n.parent && n.parent!==model && n.parent.name.includes(a.match)))) { a.nodes.push(n); a.base.push(n.position.clone());
+    model.traverse(n => { if (n.isMesh && !(a.skip && (n.name.includes(a.skip) || (n.parent && n.parent!==model && n.parent.name.includes(a.skip)))) && (n.name.includes(a.match) || (a.alt && n.name.includes(a.alt)) || (n.parent && n.parent!==model && n.parent.name.includes(a.match)))) { a.nodes.push(n); a.base.push(n.position.clone());
       /* material tiap bagian di-clone agar bisa memudar sendiri tanpa memengaruhi bagian lain */
       n.material = Array.isArray(n.material) ? n.material.map(m => m.clone()) : n.material.clone(); } });
     if (!a.nodes.length) return;
