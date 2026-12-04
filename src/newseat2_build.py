@@ -60,32 +60,6 @@ def setW(o,w):
 keep=[]
 for k,v in canon.items():
     o=bpy.data.objects[k]; w=W(o); w[:,0]+=DX; setW(o,w); keep.append(o)
-# ---- kaki kursi kanan: rel (potongan CAD terpisah, hanya sisi kanan x>0.026) & braket baja L diturunkan; puncak kolom hitam dipotong rata supaya tidak menembus
-def _lower_right_frame():
-    def obj(canon_name): return next((bpy.data.objects[k] for k,v in canon.items() if v==canon_name and k in bpy.data.objects),None)
-    def co_of(o):
-        v=np.zeros(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',v); return v.reshape(-1,3)
-    def put(o,w): o.data.vertices.foreach_set('co',w.ravel()); o.data.update()
-    TOP=0.440
-    o=obj('Rangka_Kaki_05')
-    if o:
-        w=co_of(o); m=w[:,2]>0.40; w[m,2]=TOP; put(o,w); log('kolom kanan dipotong rata ke z',TOP)
-    o=obj('Rangka_Kaki_03')
-    if o:
-        w=co_of(o); w[:,2]-=0.042; put(o,w); log('braket kanan turun 4.2 cm')
-    o=obj('Rangka_Lain_01')
-    if o:
-        w=co_of(o); ed=np.zeros(len(o.data.edges)*2,dtype=np.int64); o.data.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2); n=len(w)
-        par=list(range(n))
-        def fd(x):
-            while par[x]!=x:
-                par[x]=par[par[x]]; x=par[x]
-            return x
-        for a_,b_ in ed.tolist(): par[fd(a_)]=fd(b_)
-        lab=np.array([fd(i) for i in range(n)]); _,lab=np.unique(lab,return_inverse=True)
-        cx=np.bincount(lab,weights=w[:,0])/np.bincount(lab); mv=cx[lab]>0.026
-        w[mv,2]-=0.054; put(o,w); log('rel kanan turun 5.4 cm, simpul',int(mv.sum()),'dari',n)
-if os.environ.get('LOWRAIL','1')=='1': _lower_right_frame()
 _ks={o.name for o in keep}
 for o in list(bpy.data.objects):
     if o.name not in _ks: bpy.data.objects.remove(o,do_unlink=True)
