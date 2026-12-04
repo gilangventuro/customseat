@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulator 3D - Twin Captain Seat (Dummy)</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261204f" as="fetch" crossorigin>
+<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261204g" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -397,7 +397,7 @@ const PARTS3D = [
   {key:'cupholder', label:'Cup Holder', desc:'Tempat gelas di cangkang belakang kiri-kanan',
     mat:['part_cupholder'], pal:ACC3},
   {key:'stitch', label:'Jahitan', desc:'Benang jahitan putus-putus di motif berlian (kursi & legrest)',
-    mat:['leather_stitch'], pal:STITCH},
+    mat:['leather_stitch'], pal:LEATHER},
   {key:'wood', label:'Kayu Armrest', desc:'Panel kayu di armrest: pilih kayu original atau grey gelap motif kayu',
     mat:['satinfinishwalnut','satinfinishwalnut.001'], pal:[['Grey Gelap Motif Kayu','#8c9096']], woodMode:true},
 ];
@@ -799,7 +799,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261204f',
+loader.load('assets/twin-seat-meshy.glb?v=20261204g',
   async gltf => {
     model = gltf.scene;
 
