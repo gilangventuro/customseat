@@ -60,6 +60,12 @@ def setW(o,w):
 keep=[]
 for k,v in canon.items():
     o=bpy.data.objects[k]; w=W(o); w[:,0]+=DX; setW(o,w); keep.append(o)
+# ---- plat samping kursi kanan (30x30) diturunkan seperti foto referensi; handle polos (menempel di plat) ikut turun supaya tetap tersambung
+PLATE_DZ=float(os.environ.get('PLATE_DZ','0.06'))
+for _k,_v in list(canon.items()):
+    if _v in ('30 X 30--SEAT PLATE-1','HANDLE POLOS-1') and _k in bpy.data.objects and PLATE_DZ:
+        _o=bpy.data.objects[_k]; _w=np.zeros(len(_o.data.vertices)*3); _o.data.vertices.foreach_get('co',_w); _w=_w.reshape(-1,3); _w[:,2]-=PLATE_DZ
+        _o.data.vertices.foreach_set('co',_w.ravel()); _o.data.update(); log('turun',_v,PLATE_DZ)
 _ks={o.name for o in keep}
 for o in list(bpy.data.objects):
     if o.name not in _ks: bpy.data.objects.remove(o,do_unlink=True)
