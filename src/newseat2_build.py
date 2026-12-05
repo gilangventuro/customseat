@@ -25,7 +25,7 @@ for n in names:
 for b in ('Sandaran_Belakang_Kiri_02','Handle_Kiri_00','Cupholder_Kiri_00'):
     for suf,side in (('.003','Kiri'),('.004','Kanan')):
         if b+suf in canon: canon[b+suf]=b.replace('Kiri',side)
-canon['Handrest_Tengah_05.002']='Handrest_Kanan_Tutup'   # tutup engsel armrest kanan luar (sebelumnya dibuang -> tampak berlubang)
+if 'Handrest_Tengah_05.002' in canon: canon['Handrest_Tengah_05.002']='Handrest_Kanan_Tutup'   # tutup engsel armrest kanan luar (sebelumnya dibuang -> tampak berlubang)
 canon['Footrest_Kiri_Bantalan.001']='Footrest_Kanan_Bantalan'; canon['Footrest_Kiri_Bantalan.002']='Footrest_Kiri_Bantalan'   # file baru: dua bantalan legrest (x>0 = kanan)
 canon['Mesh_0.001']='Kursi_Kiri'; canon['Mesh_0.003']='Kursi_Kanan'
 log('objek model',len(canon))
@@ -61,7 +61,7 @@ keep=[]
 for k,v in canon.items():
     o=bpy.data.objects[k]; w=W(o); w[:,0]+=DX; setW(o,w); keep.append(o)
 # ---- plat samping kursi kanan (30x30) diturunkan seperti foto referensi; handle polos (menempel di plat) ikut turun supaya tetap tersambung
-PLATE_DZ=float(os.environ.get('PLATE_DZ','0.06'))
+PLATE_DZ=float(os.environ.get('PLATE_DZ','0'))
 for _k,_v in list(canon.items()):
     if _v in ('30 X 30--SEAT PLATE-1','HANDLE POLOS-1') and _k in bpy.data.objects and PLATE_DZ:
         _o=bpy.data.objects[_k]; _w=np.zeros(len(_o.data.vertices)*3); _o.data.vertices.foreach_get('co',_w); _w=_w.reshape(-1,3); _w[:,2]-=PLATE_DZ
@@ -205,6 +205,7 @@ for m in bpy.data.materials:
 for n in ('Rangka_Kaki_00','Rangka_Kaki_02','Rangka_Kaki_03','Rangka_Kaki_04'):
     o=bpy.data.objects[n]; o.data.materials.clear(); o.data.materials.append(blk)
 for n in ('Handrest_Kanan_05','Handrest_Kiri_07','Handrest_Tengah_03'):   # penutup segitiga di bawah bantalan armrest (3 armrest): perak sesuai permintaan user
+    if n not in bpy.data.objects: continue
     o=bpy.data.objects[n]; o.data.materials.clear(); o.data.materials.append(alu)
 # ujung armrest tengah: potong ujung penutup perak (Handrest_Tengah_03) agar tidak menjorok keluar dari badan hitam (Handrest_Tengah_01)
 _r=bpy.data.objects['Handrest_Tengah_03']; _g=bpy.data.objects['Handrest_Tengah_01']
