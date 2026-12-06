@@ -1,5 +1,5 @@
 import numpy as np
-def smooth_beads(me,TH=0.0003,RING=1,IT=12,SM=2):
+def smooth_beads(me,TH=0.0002,RING=1,IT=20,SM=2):
     """ratakan tonjolan manik jahitan timbul pada legrest. Simpul kembar (jahitan UV) disatukan berdasarkan posisi agar tidak retak."""
     NV=len(me.vertices)
     co=np.zeros(NV*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
@@ -23,7 +23,7 @@ def smooth_beads(me,TH=0.0003,RING=1,IT=12,SM=2):
     lp=np.zeros(len(me.loops),dtype=np.int64); me.loops.foreach_get('edge_index',lp)
     bnd=np.bincount(lp,minlength=len(me.edges))==1
     fz=np.zeros(NU); fz[np.unique(uid[ed[bnd]].ravel())]=1.0   # tepi terbuka (jahitan bahan) dibekukan agar bentuk tidak menyusut
-    for _ in range(3):
+    for _ in range(2):
         a=np.zeros(NU); np.add.at(a,e[:,0],fz[e[:,1]]); np.add.at(a,e[:,1],fz[e[:,0]]); fz=np.maximum(fz,(a>0).astype(float))
     w=w*(1-fz)
     c=P.copy()
