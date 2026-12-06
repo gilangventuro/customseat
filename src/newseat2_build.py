@@ -761,7 +761,8 @@ if os.environ.get('STITCH','1')=='1' and os.environ.get('LEGSTITCH','1')=='1':
     for _t,_kn,_nn in (('R','Footrest_Kanan_Bantalan','Jahitan_Legrest_Kanan'),('L','Footrest_Kiri_Bantalan','Jahitan_Legrest_Kiri')):
         _d=np.load(P+f'src/stitch_leg{_t}.npz'); _pl=[_d[k] for k in _d.files]
         _flatten_groove(_kn,_pl)
-        _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
+        if os.environ.get('LEGDASH','0')=='1':   # jahitan putus-putus legrest dihilangkan atas permintaan user
+            _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
