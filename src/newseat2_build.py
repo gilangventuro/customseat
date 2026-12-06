@@ -763,6 +763,10 @@ if os.environ.get('STITCH','1')=='1' and os.environ.get('LEGSTITCH','1')=='1':
         _flatten_groove(_kn,_pl)
         if os.environ.get('LEGSMOOTH','1')=='1':
             sys.path.insert(0,P+'src'); from leg_smooth import smooth_beads; log('legrest tekstur diratakan',_kn,smooth_beads(bpy.data.objects[_kn].data))
+            _ob2=bpy.data.objects[_kn]; bpy.context.view_layer.objects.active=_ob2
+            try:
+                bpy.ops.mesh.customdata_custom_splitnormals_clear(); log('normal kustom legrest dibuang',_kn,_ob2.data.has_custom_normals)
+            except Exception as _e: log('gagal buang normal kustom',_e)
         if os.environ.get('LEGDASH','1')=='1':   # jahitan putus-putus legrest dihilangkan atas permintaan user
             _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
