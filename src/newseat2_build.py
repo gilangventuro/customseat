@@ -763,6 +763,11 @@ if os.environ.get('STITCH','1')=='1' and os.environ.get('LEGSTITCH','1')=='1':
         _flatten_groove(_kn,_pl)
         if os.environ.get('LEGDASH','0')=='1':   # jahitan putus-putus legrest dihilangkan atas permintaan user
             _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
+# ---- ratakan tekstur timbul (manik jahitan) di kedua legrest
+if os.environ.get('LEGSMOOTH','1')=='1':
+    sys.path.insert(0,P+'src'); from leg_smooth import smooth_beads
+    for _kn in ('Footrest_Kanan_Bantalan','Footrest_Kiri_Bantalan'):
+        log('legrest tekstur diratakan',_kn,smooth_beads(bpy.data.objects[_kn].data))
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
