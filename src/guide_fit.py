@@ -29,11 +29,11 @@ def res(p):
     b=np.minimum(tr.query(PX)[0],60) if tr is not None else np.full(len(PX),60.)
     return np.concatenate([a,b])
 best=None
-for th in (0.3,0.6,0.9,1.2):
-  for f0 in (1500,3000):
-    D=f0/ (1300/ 3.3)   # perkiraan jarak agar lebar ~ 3.3 m muat ~1300 px
-    p0=np.array([f0,D,th,0.026,-1.7,1.4,0.0])
+old=np.load('_tmp_old/_tmp_cam2.npy')
+for fm in (1.0,):
+  for dz in (0.0,0.2):
+    p0=old.copy(); p0[0]*=fm; p0[5]+=dz
     r=least_squares(res,p0,loss='soft_l1',f_scale=6,x_scale=[300,0.5,0.1,0.1,0.1,0.1,0.02],max_nfev=200)
-    c=np.mean(res(r.x)); print(th,f0,round(c,2),r.x.round(3),flush=True)
+    c=np.mean(res(r.x)); print(fm,dz,round(c,2),r.x.round(3),flush=True)
     if best is None or c<best[0]: best=(c,r.x)
 print('BEST',best[0],list(best[1])); np.save('_tmp_cam2.npy',best[1])

@@ -5,7 +5,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 P='C:/Users/LENOVO LOQ/Projects/alldila-jok-simulator/'
 bpy.ops.wm.open_mainfile(filepath=P+'SEATS ALLDILA UPDATE 2.blend')
-W,H=1355,1607
+W,H=1345,1808
 p=np.load(P+'_tmp_cam2.npy')
 def cam(p):
     f,D,th,tx,ty,tz,roll=p
@@ -23,7 +23,7 @@ B={'seatL':bvh('Mesh_0.001'),'seatR':bvh('Mesh_0.003'),'footL':bvh('Footrest_Kir
 z=np.load(P+'_tmp_g2_chains.npz'); chains=[z[k] for k in z.files]
 out={}; cnt={}
 for c in chains:
-    side='L' if c[:,0].mean()<677 else 'R'
+    side='L' if c[:,0].mean()<W/2 else 'R'
     cur=[];curk=None
     def flush():
         global cur,curk

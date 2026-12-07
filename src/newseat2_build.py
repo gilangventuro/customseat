@@ -736,13 +736,8 @@ if os.environ.get('STITCH','1')=='1':
     _b.inputs['Base Color'].default_value=(0.80,0.74,0.58,1); _b.inputs['Roughness'].default_value=0.7; _b.inputs['Metallic'].default_value=0
     _sm.diffuse_color=(0.80,0.74,0.58,1)
     for _t,_kn,_nn in (('L','Kursi_Kiri','Jahitan_Kiri'),('R','Kursi_Kanan','Jahitan_Kanan')):
-        _d=np.load(P+f'src/stitch_seat_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03)
-        keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
-        # sandaran: garis ganda sesuai foto panduan-sandaran.jpeg; tepi aksen: jahitan silang (X)
-        _d=np.load(P+f'src/stitch_back_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn.replace('Jahitan_','Jahitan_Sandaran_'),_sm,length=0.0060,width=0.0024,lift=0.0013,margin=0.003,minlen=0.03,offs=(-0.0030,0.0030))
-        keep.append(_ob); log('jahitan sandaran',_nn,len(_ob.data.polygons)//6)
-        _d=np.load(P+f'src/stitch_backx_{_t}.npz'); _ob=make_cross(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn.replace('Jahitan_','Jahitan_Silang_'),_sm,only=None)
-        keep.append(_ob); log('jahitan silang',_nn,len(_ob.data.polygons)//6)
+        _d=np.load(P+f'src/stitch_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03)
+        keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)   # panduan-jahitan.jpg (versi baru)
 # ---- jahitan legrest: garis tengah alur (src/stitch_legrest.py) -> dua baris jahitan putus-putus di dasar alur; tonjolan manik lama di dasar alur diratakan dulu agar tidak dobel
 def _flatten_groove(kname,pls,RAD=0.0085,IT=14):
     o=bpy.data.objects[kname]; me=o.data; NV=len(me.vertices)
@@ -764,7 +759,7 @@ def _flatten_groove(kname,pls,RAD=0.0085,IT=14):
     me.vertices.foreach_set('co',co.ravel()); me.update(); log('legrest ratakan',kname,int((w>0).sum()))
 if os.environ.get('STITCH','1')=='1' and os.environ.get('LEGSTITCH','1')=='1':
     for _t,_kn,_nn in (('R','Footrest_Kanan_Bantalan','Jahitan_Legrest_Kanan'),('L','Footrest_Kiri_Bantalan','Jahitan_Legrest_Kiri')):
-        _d=np.load(P+f'src/stitch_leg_{_t}.npz'); _pl=[_d[k] for k in _d.files]
+        _d=np.load(P+f'src/stitch_leg{_t}.npz'); _pl=[_d[k] for k in _d.files]
         _flatten_groove(_kn,_pl)
         if os.environ.get('LEGSMOOTH','1')=='1':
             sys.path.insert(0,P+'src'); from leg_smooth import smooth_beads; log('legrest tekstur diratakan',_kn,smooth_beads(bpy.data.objects[_kn].data))
@@ -773,8 +768,7 @@ if os.environ.get('STITCH','1')=='1' and os.environ.get('LEGSTITCH','1')=='1':
                 bpy.ops.mesh.customdata_custom_splitnormals_clear(); log('normal kustom legrest dibuang',_kn,_ob2.data.has_custom_normals)
             except Exception as _e: log('gagal buang normal kustom',_e)
         if os.environ.get('LEGDASH','1')=='1':   # jahitan putus-putus legrest dihilangkan atas permintaan user
-            _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0060,width=0.0024,lift=0.0013,margin=0.003,minlen=0.03,offs=(-0.0030,0.0030)); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
-            _dx=np.load(P+f'src/stitch_legx_{_t}.npz'); _ox=make_cross(bpy.data.objects[_kn],[_dx[k] for k in _dx.files],_nn.replace('Legrest','Legrest_Silang'),_sm,only=None); keep.append(_ox); log('silang',_nn,len(_ox.data.polygons)//6)
+            _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
