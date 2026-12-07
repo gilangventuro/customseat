@@ -88,6 +88,19 @@ for _k,_v in list(canon.items()):
     if _v in ('30 X 30--SEAT PLATE-1','HANDLE POLOS-1') and _k in bpy.data.objects and PLATE_DZ:
         _o=bpy.data.objects[_k]; _w=np.zeros(len(_o.data.vertices)*3); _o.data.vertices.foreach_get('co',_w); _w=_w.reshape(-1,3); _w[:,2]-=PLATE_DZ
         _o.data.vertices.foreach_set('co',_w.ravel()); _o.data.update(); log('turun',_v,PLATE_DZ)
+# ---- motif kayu armrest baru: UV Meshy bagian ungu tidak memetakan tekstur kayu (tampak polos) -> proyeksi bidang dari samping (y,z), serat memanjang horizontal
+for _nm,_cl in ARMBARU.items():
+    _o=bpy.data.objects.get({'ArmrestBaru_Kiri':'Mesh_0','ArmrestBaru_Kanan':'Mesh_0.002'}[_nm])
+    if _o is None or not _o.data.uv_layers: continue
+    _me=_o.data; _uv=_me.uv_layers.active; _wi={i for i,c in enumerate(_cl) if c=='satinfinishwalnut'}
+    _w=W(_o); _lv=np.zeros(len(_me.loops),dtype=np.int64); _me.loops.foreach_get('vertex_index',_lv)
+    _pm=np.zeros(len(_me.polygons),dtype=np.int32); _me.polygons.foreach_get('material_index',_pm)
+    _lc=np.zeros(len(_me.polygons),dtype=np.int32); _me.polygons.foreach_get('loop_total',_lc); _ls=np.zeros(len(_me.polygons),dtype=np.int32); _me.polygons.foreach_get('loop_start',_ls)
+    _uvs=np.zeros(len(_me.loops)*2); _uv.data.foreach_get('uv',_uvs); _uvs=_uvs.reshape(-1,2)
+    _sel=np.zeros(len(_me.loops),bool)
+    for _i in np.nonzero(np.isin(_pm,list(_wi)))[0]: _sel[_ls[_i]:_ls[_i]+_lc[_i]]=True
+    _q=_w[_lv]; _uvs[_sel]=np.stack([_q[_sel,1]*3.0,_q[_sel,2]*3.0],1)
+    _uv.data.foreach_set('uv',_uvs.ravel()); log('UV kayu armrest',_nm,int(_sel.sum()))
 _ks={o.name for o in keep}
 for o in list(bpy.data.objects):
     if o.name not in _ks: bpy.data.objects.remove(o,do_unlink=True)
