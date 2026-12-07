@@ -101,3 +101,49 @@ def make_cross(seat, polylines, name, mat, pitch=0.0062, half=0.0036, width=0.00
     me.materials.append(mat)
     for p in me.polygons: p.use_smooth=True
     return ob
+
+def border_chains(seat, a='pattern', b='accent', minlen=0.05, ymax=-0.0, smooth=6):
+    """garis batas antara dua kelas bahan (mis. panel motif vs list aksen) di permukaan depan -> daftar polyline 3D berurutan & dihaluskan"""
+    me=seat.data; cls=[]
+    for sl in seat.material_slots:
+        n=sl.material.name if sl.material else ''
+        cls.append('a' if a in n else ('b' if b in n else '-'))
+    pc=[cls[p.material_index] for p in me.polygons]
+    ev={}
+    for p in me.polygons:
+        for k in range(p.loop_total):
+            l=me.loops[p.loop_start+k]; l2=me.loops[p.loop_start+(k+1)%p.loop_total]
+            ev.setdefault(tuple(sorted((l.vertex_index,l2.vertex_index))),[]).append(p.index)
+    adj={}; nrm={}
+    for e,ps in ev.items():
+        if len(ps)==2 and {pc[ps[0]],pc[ps[1]]}=={'a','b'}:
+            adj.setdefault(e[0],[]).append(e[1]); adj.setdefault(e[1],[]).append(e[0])
+            nrm[e]=np.array(me.polygons[ps[0]].normal)
+    co=np.zeros(len(me.vertices)*3); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
+    M=np.array(seat.matrix_world); co=co@M[:3,:3].T+M[:3,3]
+    seen=set(); out=[]
+    def nxt(v,prev):
+        for w in adj[v]:
+            if w!=prev and tuple(sorted((v,w))) not in seen: return w
+        return None
+    for s in adj:
+        if len(adj[s])!=1 and any(tuple(sorted((s,w))) in seen for w in adj[s]): continue
+    starts=[v for v in adj if len(adj[v])==1]+list(adj)
+    for s in starts:
+        for w0 in adj[s]:
+            if tuple(sorted((s,w0))) in seen: continue
+            path=[s,w0]; seen.add(tuple(sorted((s,w0)))); prev,cur=s,w0
+            while True:
+                w=nxt(cur,prev)
+                if w is None: break
+                seen.add(tuple(sorted((cur,w)))); path.append(w); prev,cur=cur,w
+            P=co[path]
+            nn=np.mean([nrm[tuple(sorted((path[i],path[i+1])))] for i in range(len(path)-1)],axis=0)
+            L=np.linalg.norm(np.diff(P,axis=0),axis=1).sum()
+            if L<minlen or nn[1]>ymax: continue
+            if smooth:
+                k=smooth; Q=P.copy()
+                for i in range(len(P)): Q[i]=P[max(0,i-k):i+k+1].mean(0)
+                Q[0]=P[0]; Q[-1]=P[-1]; P=Q
+            out.append(P)
+    return out

@@ -748,7 +748,7 @@ if os.environ.get('STITCH','1')=='1':
     _b.inputs['Base Color'].default_value=(0.80,0.74,0.58,1); _b.inputs['Roughness'].default_value=0.7; _b.inputs['Metallic'].default_value=0
     _sm.diffuse_color=(0.80,0.74,0.58,1)
     for _t,_kn,_nn in (('L','Kursi_Kiri','Jahitan_Kiri'),('R','Kursi_Kanan','Jahitan_Kanan')):
-        _d=np.load(P+f'src/stitch_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03)
+        _d=np.load(P+f'src/stitch_{_t}.npz'); _ob=make_stitches(bpy.data.objects[_kn],[_d[k] for k in _d.files],_nn,_sm,length=0.0068,width=0.0036,lift=0.0014,margin=0.004,minlen=0.03,offs=(-0.0028,0.0028))
         keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)   # panduan-jahitan.jpg (versi baru)
 # ---- jahitan legrest: garis tengah alur (src/stitch_legrest.py) -> dua baris jahitan putus-putus di dasar alur; tonjolan manik lama di dasar alur diratakan dulu agar tidak dobel
 def _flatten_groove(kname,pls,RAD=0.0085,IT=14):
@@ -780,7 +780,14 @@ if os.environ.get('STITCH','1')=='1' and os.environ.get('LEGSTITCH','1')=='1':
                 bpy.ops.mesh.customdata_custom_splitnormals_clear(); log('normal kustom legrest dibuang',_kn,_ob2.data.has_custom_normals)
             except Exception as _e: log('gagal buang normal kustom',_e)
         if os.environ.get('LEGDASH','1')=='1':   # jahitan putus-putus legrest dihilangkan atas permintaan user
-            _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0068,width=0.0044,lift=0.0014,margin=0.004,minlen=0.03); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
+            _ob=make_stitches(bpy.data.objects[_kn],_pl,_nn,_sm,length=0.0068,width=0.0036,lift=0.0014,margin=0.004,minlen=0.03,offs=(-0.0028,0.0028)); keep.append(_ob); log('jahitan',_nn,len(_ob.data.polygons)//6)
+# ---- jahitan silang (X) di tepi list aksen (batas panel motif / list aksen) mengikuti panduan-jahitan2.jpg
+if os.environ.get('XSTITCH','1')=='1':
+    from stitch_dashes import border_chains
+    for _kn,_nn in (('Kursi_Kiri','Jahitan_Silang_Kiri'),('Kursi_Kanan','Jahitan_Silang_Kanan'),('Footrest_Kiri_Bantalan','Jahitan_Legrest_Silang_Kiri'),('Footrest_Kanan_Bantalan','Jahitan_Legrest_Silang_Kanan')):
+        _o=bpy.data.objects[_kn]; _bc=border_chains(_o,ymax=(1.0 if 'Footrest' in _kn else 0.0))
+        if not _bc: log('silang kosong',_kn); continue
+        _ox=make_cross(_o,_bc,_nn,_sm,only=None); keep.append(_ox); log('silang',_nn,len(_bc),len(_ox.data.polygons)//6)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
