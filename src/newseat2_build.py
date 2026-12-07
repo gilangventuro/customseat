@@ -33,9 +33,17 @@ for _k,_nm in (('Silinder','ArmrestBaru_Kiri_Silinder'),('Silinder.001','Armrest
     if _k in canon: canon[_k]=_nm
 # ---- armrest MODEL BARU (panel samping besar): Mesh_0 = kiri, Mesh_0.002 = kanan. Bagian biru muda -> hitam, ungu -> kayu (dipetakan setelah bahan digabung)
 ARMBARU={}
+def _armcls(m):   # biru muda -> hitam, hijau (list yang ditandai user) -> putih, selain itu (ungu) -> kayu
+    if m and m.name.startswith('Material_0'): return 'plastik_hitam'
+    if m and m.use_nodes:
+        _b=[n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED']
+        if _b:
+            _c=_b[0].inputs['Base Color'].default_value
+            if _c[1]>_c[0]*1.15 and _c[1]>_c[2]*1.15: return 'armrest_list'
+    return 'satinfinishwalnut'
 for _k,_nm in (('Mesh_0','ArmrestBaru_Kiri'),('Mesh_0.002','ArmrestBaru_Kanan')):
     if _k in canon:
-        canon[_k]=_nm; ARMBARU[_nm]=[('plastik_hitam' if (m and m.name.startswith('Material_0')) else 'satinfinishwalnut') for m in bpy.data.objects[_k].data.materials]
+        canon[_k]=_nm; ARMBARU[_nm]=[_armcls(m) for m in bpy.data.objects[_k].data.materials]
 # bahan bersufiks (.003/.004...) digabung ke satu bahan kanonik; dua kayu berbeda tetap dua
 WOODS={}
 # bahan CAD mentah (merah/biru/oranye terang) pada plat 30x30 & handle polos baru -> bahan situs yang sudah ada
@@ -59,6 +67,9 @@ for k,main in canonmat.items():
     for o in list(bpy.data.materials):
         if o is not main and o.name==k: o.name=k+'_x'
     main.name=k
+_al=bpy.data.materials.new('armrest_list'); _al.use_nodes=True
+_bb=[n for n in _al.node_tree.nodes if n.type=='BSDF_PRINCIPLED'][0]; _bb.inputs['Base Color'].default_value=(0.9,0.9,0.9,1); _bb.inputs['Metallic'].default_value=0; _bb.inputs['Roughness'].default_value=0.45; _al.diffuse_color=(0.9,0.9,0.9,1)
+canonmat['armrest_list']=_al
 for _k,_nm in (('Mesh_0','ArmrestBaru_Kiri'),('Mesh_0.002','ArmrestBaru_Kanan')):
     if _nm in ARMBARU:
         _me=bpy.data.objects[_k].data
