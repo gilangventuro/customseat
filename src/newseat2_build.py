@@ -29,6 +29,13 @@ if 'Handrest_Tengah_05.002' in canon: canon['Handrest_Tengah_05.002']='Handrest_
 canon['Footrest_Kiri_Bantalan.001']='Footrest_Kanan_Bantalan'; canon['Footrest_Kiri_Bantalan.002']='Footrest_Kiri_Bantalan'   # file baru: dua bantalan legrest (x>0 = kanan)
 canon['Mesh_0.001']='Kursi_Kiri'; canon['Mesh_0.003']='Kursi_Kanan'
 log('objek model',len(canon))
+for _k,_nm in (('Silinder','ArmrestBaru_Kiri_Silinder'),('Silinder.001','ArmrestBaru_Kanan_Silinder')):   # cakram bulat di panel armrest baru: ikut model baru saja
+    if _k in canon: canon[_k]=_nm
+# ---- armrest MODEL BARU (panel samping besar): Mesh_0 = kiri, Mesh_0.002 = kanan. Bagian biru muda -> hitam, ungu -> kayu (dipetakan setelah bahan digabung)
+ARMBARU={}
+for _k,_nm in (('Mesh_0','ArmrestBaru_Kiri'),('Mesh_0.002','ArmrestBaru_Kanan')):
+    if _k in canon:
+        canon[_k]=_nm; ARMBARU[_nm]=[('plastik_hitam' if (m and m.name.startswith('Material_0')) else 'satinfinishwalnut') for m in bpy.data.objects[_k].data.materials]
 # bahan bersufiks (.003/.004...) digabung ke satu bahan kanonik; dua kayu berbeda tetap dua
 WOODS={}
 # bahan CAD mentah (merah/biru/oranye terang) pada plat 30x30 & handle polos baru -> bahan situs yang sudah ada
@@ -52,6 +59,10 @@ for k,main in canonmat.items():
     for o in list(bpy.data.materials):
         if o is not main and o.name==k: o.name=k+'_x'
     main.name=k
+for _k,_nm in (('Mesh_0','ArmrestBaru_Kiri'),('Mesh_0.002','ArmrestBaru_Kanan')):
+    if _nm in ARMBARU:
+        _me=bpy.data.objects[_k].data
+        for _i,_mn in enumerate(ARMBARU[_nm]): _me.materials[_i]=canonmat[_mn]
 def W(o):
     M=np.array(o.matrix_world); v=np.zeros(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',v); return v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
 def setW(o,w):
@@ -208,10 +219,11 @@ for n in ('Handrest_Kanan_05','Handrest_Kiri_07','Handrest_Tengah_03'):   # penu
     if n not in bpy.data.objects: continue
     o=bpy.data.objects[n]; o.data.materials.clear(); o.data.materials.append(alu)
 # ujung armrest tengah: potong ujung penutup perak (Handrest_Tengah_03) agar tidak menjorok keluar dari badan hitam (Handrest_Tengah_01)
-_r=bpy.data.objects['Handrest_Tengah_03']; _g=bpy.data.objects['Handrest_Tengah_01']
-_wr=W(_r); _wg=W(_g); _zl,_zh=_wr[:,2].min()-0.01,_wr[:,2].max()+0.01
-_ye=_wg[(_wg[:,2]>_zl)&(_wg[:,2]<_zh),1].min()+0.04; log('ujung tengah y',_ye,_wr[:,1].min())
-_wr[:,1]=np.maximum(_wr[:,1],_ye); setW(_r,_wr)
+if 'Handrest_Tengah_03' in bpy.data.objects and 'Handrest_Tengah_01' in bpy.data.objects:
+    _r=bpy.data.objects['Handrest_Tengah_03']; _g=bpy.data.objects['Handrest_Tengah_01']
+    _wr=W(_r); _wg=W(_g); _zl,_zh=_wr[:,2].min()-0.01,_wr[:,2].max()+0.01
+    _ye=_wg[(_wg[:,2]>_zl)&(_wg[:,2]<_zh),1].min()+0.04; log('ujung tengah y',_ye,_wr[:,1].min())
+    _wr[:,1]=np.maximum(_wr[:,1],_ye); setW(_r,_wr)
 SH=0.12
 for n in ('Footrest_Kanan_Rangka','Footrest_Kiri_Rangka'):
     o=bpy.data.objects[n]; me=o.data; w=W(o)
