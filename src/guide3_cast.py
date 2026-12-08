@@ -40,4 +40,4 @@ def run(src,pre):
       nm=f'stitch_{pre}{"leg" if t=="foot" else ""}_{sd}'
       np.savez(P+f'src/{nm}.npz',**{f'c{i}':c for i,c in enumerate(L)}); print('SAVE',nm,len(L),round(sum(np.linalg.norm(np.diff(c,axis=0),axis=1).sum() for c in L),2))
 
-run('_tmp_g3_chains.npz','g3'); run('_tmp_g3x_chains.npz','g3x')
+run('_tmp_g4_chains.npz','g4'); run('_tmp_g3x_chains.npz','g3x')   # g4 = garis asli per-garis (guide4_trace.py), g3x = jahitan silang (guide3_filter.py)
