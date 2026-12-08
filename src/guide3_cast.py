@@ -40,4 +40,12 @@ def run(src,pre):
       nm=f'stitch_{pre}{"leg" if t=="foot" else ""}_{sd}'
       np.savez(P+f'src/{nm}.npz',**{f'c{i}':c for i,c in enumerate(L)}); print('SAVE',nm,len(L),round(sum(np.linalg.norm(np.diff(c,axis=0),axis=1).sum() for c in L),2))
 
-run('_tmp_g4_chains.npz','g4'); run('_tmp_g5r_chains.npz','g3x')   # g4 = garis asli per-garis (guide4_trace.py), g3x = jahitan silang (guide3_filter.py)
+# potongan pendek garis g4 yang menempel pada jalur X = goresan lengan X yang ikut terlacak -> buang (X digambar terpisah)
+_z=np.load(P+'_tmp_g4_chains.npz'); _x=np.load(P+'_tmp_g5r_chains.npz'); _X=np.vstack([_x[k] for k in _x.files]); _k={}
+for k in _z.files:
+    c=_z[k]
+    if len(c)<40 and np.min(np.linalg.norm(c[:,None]-_X[None],axis=2),axis=1).max()<10: continue
+    if k in ('c300','c346','c347','c348','c349','c487','c488'): continue   # coretan liar di pinggir list aksen bawah sandaran (tidak ada di panduan)
+    _k[k]=c
+np.savez(P+'_tmp_g4f_chains.npz',**_k); print('g4 dipertahankan',len(_k),'dari',len(_z.files))
+run('_tmp_g4f_chains.npz','g4'); run('_tmp_g5r_chains.npz','g3x')   # g4 = garis asli per-garis (guide4_trace.py), g3x = jahitan silang (guide3_filter.py)

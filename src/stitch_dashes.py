@@ -93,9 +93,10 @@ def make_cross(seat, polylines, name, mat, pitch=0.0062, half=0.0036, width=0.00
             pc,nc=sc; tt=t-np.dot(t,nc)*nc; tt/=np.linalg.norm(tt)+1e-12; sd=np.cross(nc,tt); sd/=np.linalg.norm(sd)+1e-12
             for sg in (1,-1):
                 d=(tt+sg*sd)/np.sqrt(2)
-                e0=snap(pc-d*half); e1=snap(pc+d*half)
-                if e0 is None or e1 is None: continue
-                ribbon(e0[0],e0[1],e1[0],e1[1])
+                # tiap lengan X dipecah jadi 4 ruas yang masing-masing menempel ke kulit (lengkung/kerutan kulit tidak membenamkan sebagian X)
+                pts=[snap(pc+d*half*(-1+2*j/4.0)) for j in range(5)]
+                if any(q is None for q in pts): continue
+                for j in range(4): ribbon(pts[j][0],pts[j][1],pts[j+1][0],pts[j+1][1])
     me=bpy.data.meshes.new(name); me.from_pydata(V,[],F); me.update()
     ob=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(ob)
     me.materials.append(mat)
