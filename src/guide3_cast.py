@@ -45,7 +45,9 @@ _z=np.load(P+'_tmp_g4_chains.npz'); _x=np.load(P+'_tmp_g5r_chains.npz'); _X=np.v
 for k in _z.files:
     c=_z[k]
     if len(c)<40 and np.min(np.linalg.norm(c[:,None]-_X[None],axis=2),axis=1).max()<10: continue
-    if k in ('c300','c346','c347','c348','c349','c487','c488'): continue   # coretan liar di pinggir list aksen bawah sandaran (tidak ada di panduan)
+    if k in ('c300','c346','c347'): continue   # coretan liar di pinggir list aksen bawah sandaran (tidak ada di panduan)
     _k[k]=c
 np.savez(P+'_tmp_g4f_chains.npz',**_k); print('g4 dipertahankan',len(_k),'dari',len(_z.files))
-run('_tmp_g4f_chains.npz','g4'); run('_tmp_g5r_chains.npz','g3x')   # g4 = garis asli per-garis (guide4_trace.py), g3x = jahitan silang (guide3_filter.py)
+import os
+run('_tmp_g4g_chains.npz' if os.path.exists(P+'_tmp_g4g_chains.npz') else '_tmp_g4f_chains.npz','g4');   # g4g = g4f yang sudutnya ditelusuri ulang (src/guide6_retrace.py)
+run('_tmp_g5r_chains.npz','g3x')   # g4 = garis asli per-garis (guide4_trace.py), g3x = jahitan silang (guide3_filter.py)
