@@ -31,8 +31,8 @@ def _front_extend(sd,meshname):
             if np.linalg.norm(cand[a][2]-cand[b][2])<0.035: grp[fnd(a)]=fnd(b)
     for a in range(len(cand)):
         m=[b for b in range(len(cand)) if fnd(b)==fnd(a)]; g=np.mean([cand[b][3] for b in m],axis=0); cand[a].append(g/np.linalg.norm(g))
-    for i,rev,p,_t,tg in cand:
-        c=ch[i]; cc=c[::-1] if rev else c
+    res=[]
+    for a_,(i,rev,p,_t,tg) in enumerate(cand):
         pts=[]; q=p.copy()
         for s_ in range(MAXN):
             q=q+STEP*tg; loc,nrm,ok=near(q)
@@ -43,7 +43,15 @@ def _front_extend(sd,meshname):
             if abs(tg[0])<0.25: tg[0]*=0.88   # garis hampir tegak lurus: jangan meliuk ke samping di muka depan
             tg/=np.linalg.norm(tg)+1e-9
             q=loc; pts.append(loc)
+        res.append(pts)
+    # pasangan garis ganda berhenti di titik yang sama (dipangkas ke yang terpendek) supaya ujungnya rapi
+    for a_ in range(len(cand)):
+        m=[b_ for b_ in range(len(cand)) if fnd(b_)==fnd(a_)]; mn=min(len(res[b_]) for b_ in m)
+        if len(m)>1: res[a_]=res[a_][:mn]
+    for a_,(i,rev,p,_t,tg) in enumerate(cand):
+        pts=res[a_]
         if len(pts)>=3:
+            c=ch[i]; cc=c[::-1] if rev else c
             cc=np.vstack([cc,np.array(pts)]); ch[i]=cc[::-1] if rev else cc; n_ext+=1
     np.savez(f,**{f'c{i}':c for i,c in enumerate(ch)}); print('FRONT',sd,'diperpanjang',n_ext)
 for _sd,_mn in (('R','Mesh_0.003'),('L','Mesh_0.001')): _front_extend(_sd,_mn)
