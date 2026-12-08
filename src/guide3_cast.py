@@ -17,24 +17,27 @@ def bvh(n):
     me.calc_loop_triangles(); t=np.zeros(len(me.loop_triangles)*3,np.int64); me.loop_triangles.foreach_get('vertices',t)
     return BVHTree.FromPolygons([tuple(x) for x in v.tolist()],[tuple(x) for x in t.reshape(-1,3).tolist()])
 B={'L':{'seat':bvh('Mesh_0.001'),'foot':bvh('Footrest_Kiri_Bantalan.002')},'R':{'seat':bvh('Mesh_0.003'),'foot':bvh('Footrest_Kiri_Bantalan.001')}}
-ch=np.load(P+'_tmp_g3_chains.npz'); out={('L','seat'):[],('L','foot'):[],('R','seat'):[],('R','foot'):[]}
-J=0.03
-for k in ch.files:
-    c=ch[k]; sd='L' if c[:,0].mean()<672 else 'R'; cur=[]; tag=None
-    def flush():
-        global cur
-        if len(cur)>=3: out[(sd,tag)].append(np.array(cur))
-        cur=[]
-    for (u,v) in c:
-        d=fw+((u-W/2)/f)*rt-((v-H/2)/f)*up; d/=np.linalg.norm(d)
-        best=None
-        for t,bv in B[sd].items():
-            h=bv.ray_cast(Vector(Cc.tolist()),Vector(d.tolist()))
-            if h[0] is not None and (best is None or h[3]<best[0]): best=(h[3],t,np.array(h[0]))
-        if best is None: flush(); tag=None; continue
-        if best[1]!=tag or (cur and np.linalg.norm(best[2]-cur[-1])>J): flush(); tag=best[1]
-        cur.append(best[2])
-    flush()
-for (sd,t),L in out.items():
-    nm=f'stitch_g3{"leg" if t=="foot" else ""}_{sd}'
-    np.savez(P+f'src/{nm}.npz',**{f'c{i}':c for i,c in enumerate(L)}); print('SAVE',nm,len(L),round(sum(np.linalg.norm(np.diff(c,axis=0),axis=1).sum() for c in L),2))
+def run(src,pre):
+  ch=np.load(P+src); out={('L','seat'):[],('L','foot'):[],('R','seat'):[],('R','foot'):[]}
+  J=0.03
+  for k in ch.files:
+      c=ch[k]; sd='L' if c[:,0].mean()<672 else 'R'; cur=[]; tag=None
+      def flush():
+          nonlocal cur
+          if len(cur)>=3: out[(sd,tag)].append(np.array(cur))
+          cur=[]
+      for (u,v) in c:
+          d=fw+((u-W/2)/f)*rt-((v-H/2)/f)*up; d/=np.linalg.norm(d)
+          best=None
+          for t,bv in B[sd].items():
+              h=bv.ray_cast(Vector(Cc.tolist()),Vector(d.tolist()))
+              if h[0] is not None and (best is None or h[3]<best[0]): best=(h[3],t,np.array(h[0]))
+          if best is None: flush(); tag=None; continue
+          if best[1]!=tag or (cur and np.linalg.norm(best[2]-cur[-1])>J): flush(); tag=best[1]
+          cur.append(best[2])
+      flush()
+  for (sd,t),L in out.items():
+      nm=f'stitch_{pre}{"leg" if t=="foot" else ""}_{sd}'
+      np.savez(P+f'src/{nm}.npz',**{f'c{i}':c for i,c in enumerate(L)}); print('SAVE',nm,len(L),round(sum(np.linalg.norm(np.diff(c,axis=0),axis=1).sum() for c in L),2))
+
+run('_tmp_g3_chains.npz','g3'); run('_tmp_g3x_chains.npz','g3x')
