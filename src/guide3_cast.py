@@ -51,3 +51,4 @@ np.savez(P+'_tmp_g4f_chains.npz',**_k); print('g4 dipertahankan',len(_k),'dari',
 import os
 run('_tmp_g4g_chains.npz' if os.path.exists(P+'_tmp_g4g_chains.npz') else '_tmp_g4f_chains.npz','g4');   # g4g = g4f yang sudutnya ditelusuri ulang (src/guide6_retrace.py)
 run('_tmp_g5r_chains.npz','g3x')   # g4 = garis asli per-garis (guide4_trace.py), g3x = jahitan silang (guide3_filter.py)
+exec(open(P+'src/guide8_front.py',encoding='utf-8').read())   # perpanjang jahitan dudukan ke muka depan (tertutup legrest di panduan)
