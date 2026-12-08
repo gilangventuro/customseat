@@ -13,7 +13,7 @@ big=[c for c in seeds if len(c)>=50]; small=[c for c in seeds if len(c)<50]
 pools=[list(c) for c in big]; nseed=[]
 for s in small:
     cs=np.mean(s,axis=0); j=int(np.argmin([np.min(np.linalg.norm(np.array(p)-cs,axis=1)) for p in pools]))
-    if np.min(np.linalg.norm(np.array(pools[j])-cs,axis=1))<70: pools[j]+=list(s)
+    if np.min(np.linalg.norm(np.array(pools[j])-cs,axis=1))<80: pools[j]+=list(s)
 for j,p in enumerate(pools):
     P=np.array(p); d=np.min(np.linalg.norm(cand[:,None]-P[None,::3],axis=2),axis=1)
     C=cand[(d<40)&(cand[:,1]<1735)]

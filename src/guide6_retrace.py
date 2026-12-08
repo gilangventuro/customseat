@@ -41,8 +41,11 @@ def fix(c):               # c: full-res (x,y)
             k=15; h=k//2; pp=np.pad(path,((h,h),(0,0)),mode='edge'); sm=np.stack([np.convolve(pp[:,i],np.ones(k)/k,mode='valid') for i in range(2)],1); sm[0]=path[0]; sm[-1]=path[-1]; path=sm
         out.extend(resamp(path,step)[1:-1] if len(path)>2 else []); changed=True; i=j
     return np.array(out),changed
-z=np.load(P+'_tmp_g4f_chains.npz'); o={}
-for k in z.files:
+import os
+z=dict(np.load(P+'_tmp_g4f_chains.npz'))
+if os.path.exists(P+'_tmp_g4x_chains.npz'): z.update(dict(np.load(P+'_tmp_g4x_chains.npz')))   # garis tambahan dari src/guide7_extra.py
+o={}
+for k in z:
     c=z[k]*2; c2,ch=fix(c)
     if ch:
         v=d[c2[:,1].astype(int).clip(0,3615),c2[:,0].astype(int).clip(0,2689)]
