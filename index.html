@@ -192,7 +192,7 @@ function smoothChromeNormals(model){
     const tc = ix ? ix.count : pos.count, g = k => ix ? ix.getX(k) : k;
     for (let k = 0; k + 2 < tc; k += 3) { const a = g(k), b = g(k+1), c = g(k+2);
       const uy = pos.getY(b)-pos.getY(a), uz = pos.getZ(b)-pos.getZ(a), vy = pos.getY(c)-pos.getY(a), vz = pos.getZ(c)-pos.getZ(a); wx += uy*vz - uz*vy; }
-    const outward = px < 0 ? -1 : 1, s = wx*outward >= 0 ? outward : -outward;
+    const s = px < 0 ? -1 : 1;   /* kiri -x, kanan +x: kanan dibuat cermin kiri (hasil uji: sisi kanan sebelumnya tampil putih datar, kiri logam gelap) */
     for (let i = 0; i < nr.count; i++) {
       const x = nr.getX(i)*0.12 + s*0.88, y = nr.getY(i)*0.12, z = nr.getZ(i)*0.12, l = Math.hypot(x, y, z) || 1;
       nr.setXYZ(i, x/l, y/l, z/l);
