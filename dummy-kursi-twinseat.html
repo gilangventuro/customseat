@@ -228,8 +228,13 @@ function smoothChromeNormals(model){
     const mats = Array.isArray(n.material) ? n.material : [n.material];
     if (!mats.some(m => m && m.name.startsWith('armrest_krom'))) return;
     const nr = n.geometry.attributes.normal; if (!nr) return;
-    let sx = 0; for (let i = 0; i < nr.count; i++) sx += nr.getX(i);
-    const s = sx < 0 ? -1 : 1;
+    /* arah keluar panel = sisi tempat armrest berada (kiri -x, kanan +x); normal tersimpan harus searah 'depan' segitiga (sisi belakang dibalik otomatis oleh DoubleSide) */
+    const pos = n.geometry.attributes.position, ix = n.geometry.index; let px = 0, wx = 0;
+    for (let i = 0; i < pos.count; i++) px += pos.getX(i);
+    const tc = ix ? ix.count : pos.count, g = k => ix ? ix.getX(k) : k;
+    for (let k = 0; k + 2 < tc; k += 3) { const a = g(k), b = g(k+1), c = g(k+2);
+      const uy = pos.getY(b)-pos.getY(a), uz = pos.getZ(b)-pos.getZ(a), vy = pos.getY(c)-pos.getY(a), vz = pos.getZ(c)-pos.getZ(a); wx += uy*vz - uz*vy; }
+    const outward = px < 0 ? -1 : 1, s = wx*outward >= 0 ? outward : -outward;
     for (let i = 0; i < nr.count; i++) {
       const x = nr.getX(i)*0.12 + s*0.88, y = nr.getY(i)*0.12, z = nr.getZ(i)*0.12, l = Math.hypot(x, y, z) || 1;
       nr.setXYZ(i, x/l, y/l, z/l);
