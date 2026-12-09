@@ -84,6 +84,16 @@ for _k,_nm in ((_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan'))
             _sel=np.isin(_mi,_nn0)&(np.abs(_cc[:,0]-0.03)<1.3)
             if _bl is not None and _sel.any():
                 _mi[_sel]=_bl; _me.polygons.foreach_set('material_index',_mi); log('tutup armrest dihitamkan',_nm,int(_sel.sum()))
+        # dua bidang kayu besar di panel luar (bentuk ikan atas & baji bawah) -> putih krom; cakram bulat & baki kayu di atas tetap kayu
+        if any(_NONE_SLOTS[_nm]) and len(ARMBARU[_nm])>2 and ARMBARU[_nm][2]=='satinfinishwalnut':
+            _kr=bpy.data.materials.new('armrest_krom'); _kr.use_nodes=True
+            _kb=[x for x in _kr.node_tree.nodes if x.type=='BSDF_PRINCIPLED'][0]
+            _kb.inputs['Base Color'].default_value=(0.93,0.93,0.93,1); _kb.inputs['Metallic'].default_value=0.4; _kb.inputs['Roughness'].default_value=0.22; _kr.diffuse_color=(0.93,0.93,0.93,1)
+            _me.materials.append(_kr); _ki=len(_me.materials)-1
+            _nr=np.zeros(_np*3); _me.polygons.foreach_get('normal',_nr); _nr=_nr.reshape(-1,3)@_Mw[:3,:3].T
+            _sgn=-1.0 if _cc[:,0].mean()<0.03 else 1.0
+            _s2=(_mi==2)&(np.abs(_cc[:,0]-0.03)>1.43)&(_nr[:,0]*_sgn>0.3)&(_cc[:,2]<1.25)
+            _mi[_s2]=_ki; _me.polygons.foreach_set('material_index',_mi); log('panel kayu luar -> putih krom',_nm,int(_s2.sum()))
 def W(o):
     M=np.array(o.matrix_world); v=np.zeros(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',v); return v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
 def setW(o,w):
