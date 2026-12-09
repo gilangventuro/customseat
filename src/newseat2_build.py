@@ -29,7 +29,8 @@ if 'Handrest_Tengah_05.002' in canon: canon['Handrest_Tengah_05.002']='Handrest_
 canon['Footrest_Kiri_Bantalan.001']='Footrest_Kanan_Bantalan'; canon['Footrest_Kiri_Bantalan.002']='Footrest_Kiri_Bantalan'   # file baru: dua bantalan legrest (x>0 = kanan)
 canon['Mesh_0.001']='Kursi_Kiri'; canon['Mesh_0.003']='Kursi_Kanan'
 log('objek model',len(canon))
-for _k,_nm in (('Silinder','ArmrestBaru_Kiri_Silinder'),('Silinder.001','ArmrestBaru_Kanan_Silinder')):   # cakram bulat di panel armrest baru: ikut model baru saja
+_ARMSRC=('Mesh_0','Mesh_0.002') if 'Mesh_0' in names else ('Silinder','Silinder.001')   # file terbaru: armrest = objek 'Silinder' (cakram sudah menyatu)
+for _k,_nm in ((('Silinder','ArmrestBaru_Kiri_Silinder'),('Silinder.001','ArmrestBaru_Kanan_Silinder')) if _ARMSRC[0]=='Mesh_0' else ()):   # cakram bulat di panel armrest baru: ikut model baru saja
     if _k in canon: canon[_k]=_nm
 # ---- armrest MODEL BARU (panel samping besar): Mesh_0 = kiri, Mesh_0.002 = kanan. Bagian biru muda -> hitam, ungu -> kayu (dipetakan setelah bahan digabung)
 ARMBARU={}
@@ -41,7 +42,7 @@ def _armcls(m):   # biru muda -> hitam, hijau (list yang ditandai user) -> putih
             _c=_b[0].inputs['Base Color'].default_value
             if _c[1]>_c[0]*1.15 and _c[1]>_c[2]*1.15: return 'armrest_list'
     return 'satinfinishwalnut'
-for _k,_nm in (('Mesh_0','ArmrestBaru_Kiri'),('Mesh_0.002','ArmrestBaru_Kanan')):
+for _k,_nm in ((_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan')):
     if _k in canon:
         canon[_k]=_nm; ARMBARU[_nm]=[_armcls(m) for m in bpy.data.objects[_k].data.materials]
 # bahan bersufiks (.003/.004...) digabung ke satu bahan kanonik; dua kayu berbeda tetap dua
@@ -70,7 +71,7 @@ for k,main in canonmat.items():
 _al=bpy.data.materials.new('armrest_list'); _al.use_nodes=True
 _bb=[n for n in _al.node_tree.nodes if n.type=='BSDF_PRINCIPLED'][0]; _bb.inputs['Base Color'].default_value=(0.9,0.9,0.9,1); _bb.inputs['Metallic'].default_value=0; _bb.inputs['Roughness'].default_value=0.45; _al.diffuse_color=(0.9,0.9,0.9,1)
 canonmat['armrest_list']=_al
-for _k,_nm in (('Mesh_0','ArmrestBaru_Kiri'),('Mesh_0.002','ArmrestBaru_Kanan')):
+for _k,_nm in ((_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan')):
     if _nm in ARMBARU:
         _me=bpy.data.objects[_k].data
         for _i,_mn in enumerate(ARMBARU[_nm]): _me.materials[_i]=canonmat[_mn]
@@ -90,7 +91,7 @@ for _k,_v in list(canon.items()):
         _o.data.vertices.foreach_set('co',_w.ravel()); _o.data.update(); log('turun',_v,PLATE_DZ)
 # ---- motif kayu armrest baru: UV Meshy bagian ungu tidak memetakan tekstur kayu (tampak polos) -> proyeksi bidang dari samping (y,z), serat memanjang horizontal
 for _nm,_cl in ARMBARU.items():
-    _o=bpy.data.objects.get({'ArmrestBaru_Kiri':'Mesh_0','ArmrestBaru_Kanan':'Mesh_0.002'}[_nm])
+    _o=bpy.data.objects.get({'ArmrestBaru_Kiri':_ARMSRC[0],'ArmrestBaru_Kanan':_ARMSRC[1]}[_nm])
     if _o is None or not _o.data.uv_layers: continue
     _me=_o.data; _uv=_me.uv_layers.active; _wi={i for i,c in enumerate(_cl) if c=='satinfinishwalnut'}
     _w=W(_o); _lv=np.zeros(len(_me.loops),dtype=np.int64); _me.loops.foreach_get('vertex_index',_lv)
