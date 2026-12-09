@@ -179,6 +179,22 @@ const CHROME_ENV = (() => {
   g.fillStyle = 'rgba(0,0,0,.55)'; [[100, 18], [330, 22]].forEach(([x, w]) => g.fillRect(x, 125, w, 70));
   const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
+/* panel krom armrest: normal permukaan hasil scan bergelombang -> pantulan berbercak & beda antara kiri/kanan. Normal diratakan ke arah keluar panel (sumbu x) supaya kedua sisi tampak mulus & sama */
+function smoothChromeNormals(model){
+  model.traverse(n => {
+    if (!n.isMesh || n.userData.kromFlat) return;
+    const mats = Array.isArray(n.material) ? n.material : [n.material];
+    if (!mats.some(m => m && m.name.startsWith('armrest_krom'))) return;
+    const nr = n.geometry.attributes.normal; if (!nr) return;
+    let sx = 0; for (let i = 0; i < nr.count; i++) sx += nr.getX(i);
+    const s = sx < 0 ? -1 : 1;
+    for (let i = 0; i < nr.count; i++) {
+      const x = nr.getX(i)*0.12 + s*0.88, y = nr.getY(i)*0.12, z = nr.getZ(i)*0.12, l = Math.hypot(x, y, z) || 1;
+      nr.setXYZ(i, x/l, y/l, z/l);
+    }
+    nr.needsUpdate = true; n.userData.kromFlat = true;
+  });
+}
 function applyChrome(m){
   if (m.name !== 'baja' && m.name !== 'aluminium' && !m.name.startsWith('armrest_krom')) return;
   m.metalness = 1; m.roughness = m.name.startsWith('armrest_krom') ? 0.5 : 0.22; m.envMap = CHROME_ENV; m.envMapIntensity = 1.1; m.color.set('#e3e8ee'); m.needsUpdate = true;
@@ -206,7 +222,7 @@ function getBaseModel(file, stripMaterials){
         const mats = Array.isArray(n.material) ? n.material : [n.material];
         mats.forEach(m => { m.side = THREE.DoubleSide; applyChrome(m); if (DEFAULT_COLORS[m.name]) m.color.set(DEFAULT_COLORS[m.name]); if (tt && /^leather_(main|pattern|accent)$/.test(m.name)) { m.map = tt; m.needsUpdate = true; } });
       });
-      resolve(obj);
+      smoothChromeNormals(obj); resolve(obj);
       });
     };
     (isGltf ? gltfLoader : fbxLoader).load(file, onLoad, undefined, reject);
