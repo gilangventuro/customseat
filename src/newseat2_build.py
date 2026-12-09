@@ -94,6 +94,29 @@ for _k,_nm in ((_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan'))
             _sgn=-1.0 if _cc[:,0].mean()<0.03 else 1.0
             _s2=(_mi==2)&(np.abs(_cc[:,0]-0.03)>1.43)&(_nr[:,0]*_sgn>0.3)&(_cc[:,2]<1.25)
             _mi[_s2]=_ki; _me.polygons.foreach_set('material_index',_mi); log('panel kayu luar -> putih krom',_nm,int(_s2.sum()))
+            # cakram bulat kayu di panel luar (komponen lepas kecil) -> putih solid
+            _nv=len(_me.vertices); _ev=np.zeros(len(_me.edges)*2,np.int64); _me.edges.foreach_get('vertices',_ev); _ev=_ev.reshape(-1,2)
+            _aa=np.concatenate([_ev[:,0],_ev[:,1]]); _bb2=np.concatenate([_ev[:,1],_ev[:,0]]); _oo=np.argsort(_aa,kind='stable'); _aa=_aa[_oo]; _bb2=_bb2[_oo].tolist(); _st=np.searchsorted(_aa,np.arange(_nv+1)).tolist()
+            _vv=np.zeros(_nv*3); _me.vertices.foreach_get('co',_vv); _vv=_vv.reshape(-1,3)@_Mw[:3,:3].T+_Mw[:3,3]
+            _cand=np.nonzero((np.abs(_vv[:,0]-0.04)>1.40)&(np.abs(_vv[:,0]-0.04)<1.56)&(np.hypot(_vv[:,1]+1.714,_vv[:,2]-0.995)<0.13))[0].tolist()
+            _seen=set(); _small=set()
+            for _v0 in _cand:
+                if _v0 in _seen: continue
+                _comp={_v0}; _stk=[_v0]; _big=False
+                while _stk:
+                    _v=_stk.pop()
+                    for _w in _bb2[_st[_v]:_st[_v+1]]:
+                        if _w not in _comp: _comp.add(_w); _stk.append(_w)
+                    if len(_comp)>300: _big=True; break
+                _seen|=_comp
+                if not _big: _small|=_comp
+            if _small:
+                _mv=np.zeros(_nv,np.int32); _mv[list(_small)]=1
+                _lv=np.zeros(len(_me.loops),np.int64); _me.loops.foreach_get('vertex_index',_lv)
+                _ls=np.zeros(_np,np.int64); _me.polygons.foreach_get('loop_start',_ls)
+                _fin=np.minimum.reduceat(_mv[_lv],_ls)==1
+                _me.materials.append(canonmat['armrest_list']); _wi=len(_me.materials)-1
+                _mi[_fin]=_wi; _me.polygons.foreach_set('material_index',_mi); log('cakram kayu -> putih solid',_nm,int(_fin.sum()),len(_small))
 def W(o):
     M=np.array(o.matrix_world); v=np.zeros(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',v); return v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
 def setW(o,w):
@@ -101,7 +124,9 @@ def setW(o,w):
     o.data.vertices.foreach_set('co',w.ravel()); o.data.update()
 keep=[]
 for k,v in canon.items():
-    o=bpy.data.objects[k]; w=W(o); w[:,0]+=DX; setW(o,w); keep.append(o)
+    o=bpy.data.objects[k]; w=W(o); w[:,0]+=DX
+    if v in ('ArmrestBaru_Kiri','ArmrestBaru_Kanan'): w[:,0]+=(-1 if v.endswith('Kiri') else 1)*float(os.environ.get('ARMOUT','0.03'))   # armrest baru digeser keluar sedikit agar tidak tumpang tindih dengan kursi
+    setW(o,w); keep.append(o)
 # ---- plat samping kursi kanan (30x30) diturunkan seperti foto referensi; handle polos (menempel di plat) ikut turun supaya tetap tersambung
 PLATE_DZ=float(os.environ.get('PLATE_DZ','0'))
 for _k,_v in list(canon.items()):
