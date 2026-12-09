@@ -237,10 +237,17 @@ function smoothChromeNormals(model){
     nr.needsUpdate = true; n.userData.kromFlat = true;
   });
 }
+/* krom armrest: peta lingkungan perak terang merata (tanpa pita gelap) agar kiri & kanan selalu tampil sama dari sudut mana pun */
+const SILVER_ENV = (() => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#f2f5f8'); gr.addColorStop(0.5, '#cfd6dd'); gr.addColorStop(1, '#aab3bc');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
 function applyChrome(m){
   if (m.name === 'armrest_krom') { m.metalness = 1; m.roughness = 0.1; m.envMap = CHROME_ENV; m.envMapIntensity = 1.35; m.color.set('#f4f7fa'); m.needsUpdate = true; return; }   /* krom putih pengkilap panel armrest baru */
   if (m.name !== 'baja' && m.name !== 'aluminium' && !m.name.startsWith('armrest_krom')) return;
-  m.metalness = 1; m.roughness = m.name.startsWith('armrest_krom') ? 0.5 : 0.22; m.envMap = CHROME_ENV; m.envMapIntensity = 1.1; m.color.set('#e3e8ee'); m.needsUpdate = true;
+  m.metalness = 1; m.roughness = m.name.startsWith('armrest_krom') ? 0.5 : 0.22; m.envMap = m.name.startsWith('armrest_krom') ? SILVER_ENV : CHROME_ENV; m.envMapIntensity = 1.1; m.color.set('#e3e8ee'); m.needsUpdate = true;
 }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
