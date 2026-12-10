@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulator 3D - Twin Captain Seat (Dummy)</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261210e" as="fetch" crossorigin>
+<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261210f" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -225,9 +225,10 @@ const CHROME_ENV = (() => {
 const WHITE_CHROME_ENV = (() => {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#f3f6f9'); gr.addColorStop(1, '#d6dce2');
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.34, '#cfd6dc'); gr.addColorStop(0.47, '#ffffff'); gr.addColorStop(0.55, '#7d8791'); gr.addColorStop(0.75, '#c3cad1'); gr.addColorStop(1, '#f1f4f6');
   g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
-  g.fillStyle = 'rgba(190,198,206,.55)'; [[60, 40], [230, 50], [400, 40]].forEach(([x, w]) => g.fillRect(x, 0, w, 256));
+  g.fillStyle = 'rgba(255,255,255,.9)'; [[30, 26], [190, 14], [330, 30], [450, 12]].forEach(([x, w]) => g.fillRect(x, 0, w, 256));
+  g.fillStyle = 'rgba(120,130,140,.45)'; [[100, 30], [260, 22], [395, 28]].forEach(([x, w]) => g.fillRect(x, 0, w, 256));
   const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 /* panel krom armrest: normal permukaan hasil scan bergelombang -> pantulan berbercak & beda antara kiri/kanan. Normal diratakan ke arah keluar panel (sumbu x) supaya kedua sisi tampak mulus & sama */
@@ -842,7 +843,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261210e',
+loader.load('assets/twin-seat-meshy.glb?v=20261210f',
   async gltf => {
     model = gltf.scene;
 
