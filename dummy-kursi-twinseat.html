@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulator 3D - Twin Captain Seat (Dummy)</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261210b" as="fetch" crossorigin>
+<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261210c" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -250,7 +250,7 @@ const SILVER_ENV = (() => {
   const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 function applyChrome(m){
-  if (m.name.startsWith('armrest_krom')) { m.metalness = 1; m.roughness = 0.1; m.envMap = CHROME_ENV; m.envMapIntensity = 1.35; m.color.set('#f4f7fa'); m.needsUpdate = true; return; }   /* krom putih pengkilap panel armrest baru */
+  if (m.name.startsWith('armrest_krom') || m.name.startsWith('krom_putih')) { m.metalness = 1; m.roughness = 0.1; m.envMap = CHROME_ENV; m.envMapIntensity = 1.35; m.color.set('#f4f7fa'); m.needsUpdate = true; return; }   /* krom putih pengkilap panel armrest baru */
   if (m.name !== 'baja' && m.name !== 'aluminium' && !m.name.startsWith('armrest_krom')) return;
   m.metalness = 1; m.roughness = m.name.startsWith('armrest_krom') ? 0.5 : 0.22; m.envMap = m.name.startsWith('armrest_krom') ? SILVER_ENV : CHROME_ENV; m.envMapIntensity = 1.1; m.color.set('#e3e8ee'); m.needsUpdate = true;
 }
@@ -833,7 +833,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261210b',
+loader.load('assets/twin-seat-meshy.glb?v=20261210c',
   async gltf => {
     model = gltf.scene;
 
