@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulator 3D - Twin Captain Seat (Dummy)</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261210g" as="fetch" crossorigin>
+<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261210h" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -225,12 +225,37 @@ const CHROME_ENV = (() => {
 const WHITE_CHROME_ENV = (() => {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.34, '#cfd6dc'); gr.addColorStop(0.47, '#ffffff'); gr.addColorStop(0.55, '#7d8791'); gr.addColorStop(0.75, '#c3cad1'); gr.addColorStop(1, '#f1f4f6');
+  gr.addColorStop(0, '#f4f6f8'); gr.addColorStop(0.3, '#a9b2bb'); gr.addColorStop(0.47, '#eef1f4'); gr.addColorStop(0.55, '#5f6a75'); gr.addColorStop(0.78, '#98a2ac'); gr.addColorStop(1, '#c9d0d6');
   g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
-  g.fillStyle = 'rgba(255,255,255,.9)'; [[30, 26], [190, 14], [330, 30], [450, 12]].forEach(([x, w]) => g.fillRect(x, 0, w, 256));
-  g.fillStyle = 'rgba(120,130,140,.45)'; [[100, 30], [260, 22], [395, 28]].forEach(([x, w]) => g.fillRect(x, 0, w, 256));
+  g.fillStyle = 'rgba(250,252,254,.85)'; [[30, 24], [190, 12], [330, 28], [450, 12]].forEach(([x, w]) => g.fillRect(x, 0, w, 256));
+  g.fillStyle = 'rgba(70,80,90,.4)'; [[100, 30], [260, 22], [395, 28]].forEach(([x, w]) => g.fillRect(x, 0, w, 256));
   const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
+/* normal panel krom_putih (baji & cangkang armrest versi 1) hasil scan bergelombang -> diperhalus (rata-rata dengan tetangga) agar pantulan metalnya rapi, tidak bergerigi */
+function smoothKromPutih(model){
+  model.traverse(n => {
+    if (!n.isMesh || n.userData.kromSm) return;
+    const mats = Array.isArray(n.material) ? n.material : [n.material];
+    if (!mats.some(m => m && m.name.startsWith('krom_putih'))) return;
+    n.userData.kromSm = true;
+    const g = n.geometry, pos = g.attributes.position, nr = g.attributes.normal, ix = g.index; if (!nr || !ix) return;
+    const N = pos.count, key = new Map(), gid = new Int32Array(N); let G = 0;
+    for (let i = 0; i < N; i++) { const k = Math.round(pos.getX(i)*2e4)+','+Math.round(pos.getY(i)*2e4)+','+Math.round(pos.getZ(i)*2e4); let id = key.get(k); if (id === undefined) { id = G++; key.set(k, id); } gid[i] = id; }
+    const nx = new Float32Array(G), ny = new Float32Array(G), nz = new Float32Array(G);
+    for (let i = 0; i < N; i++) { const q = gid[i]; nx[q] += nr.getX(i); ny[q] += nr.getY(i); nz[q] += nr.getZ(i); }
+    const ea = [], eb = [];
+    for (let k = 0; k + 2 < ix.count; k += 3) { const a = gid[ix.getX(k)], b = gid[ix.getX(k+1)], c = gid[ix.getX(k+2)]; ea.push(a, b, c); eb.push(b, c, a); }
+    let ax = nx, ay = ny, az = nz;
+    for (let it = 0; it < 12; it++) {
+      const sx = Float32Array.from(ax), sy = Float32Array.from(ay), sz = Float32Array.from(az);
+      for (let e = 0; e < ea.length; e++) { const a = ea[e], b = eb[e]; sx[a] += ax[b]; sy[a] += ay[b]; sz[a] += az[b]; sx[b] += ax[a]; sy[b] += ay[a]; sz[b] += az[a]; }
+      for (let q = 0; q < G; q++) { const l = Math.hypot(sx[q], sy[q], sz[q]) || 1; sx[q] /= l; sy[q] /= l; sz[q] /= l; }
+      ax = sx; ay = sy; az = sz;
+    }
+    for (let i = 0; i < N; i++) { const q = gid[i], l = Math.hypot(ax[q], ay[q], az[q]) || 1; nr.setXYZ(i, ax[q]/l, ay[q]/l, az[q]/l); }
+    nr.needsUpdate = true;
+  });
+}
 /* panel krom armrest: normal permukaan hasil scan bergelombang -> pantulan berbercak & beda antara kiri/kanan. Normal diratakan ke arah keluar panel (sumbu x) supaya kedua sisi tampak mulus & sama */
 function smoothChromeNormals(model){
   model.traverse(n => {
@@ -260,7 +285,7 @@ const SILVER_ENV = (() => {
   const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 function applyChrome(m){
-  if (m.name.startsWith('armrest_krom') || m.name.startsWith('krom_putih')) { m.metalness = 1; m.roughness = 0.12; m.envMap = WHITE_CHROME_ENV; m.envMapIntensity = 1.15; m.color.set('#ffffff'); m.needsUpdate = true; return; }   /* krom putih pengkilap panel armrest baru */
+  if (m.name.startsWith('armrest_krom') || m.name.startsWith('krom_putih')) { m.metalness = 1; m.roughness = 0.12; m.envMap = WHITE_CHROME_ENV; m.envMapIntensity = 1.1; m.color.set('#e4e8ec'); m.needsUpdate = true; return; }   /* krom putih pengkilap panel armrest baru */
   if (m.name !== 'baja' && m.name !== 'aluminium' && !m.name.startsWith('armrest_krom')) return;
   m.metalness = 1; m.roughness = m.name.startsWith('armrest_krom') ? 0.5 : 0.22; m.envMap = m.name.startsWith('armrest_krom') ? SILVER_ENV : CHROME_ENV; m.envMapIntensity = 1.1; m.color.set('#e3e8ee'); m.needsUpdate = true;
 }
@@ -843,7 +868,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261210g',
+loader.load('assets/twin-seat-meshy.glb?v=20261210h',
   async gltf => {
     model = gltf.scene;
 
@@ -856,7 +881,7 @@ loader.load('assets/twin-seat-meshy.glb?v=20261210g',
       mats.forEach(m => { m.side = THREE.DoubleSide; applyChrome(m); });
       if (mats.some(m => STRIP_MATERIALS.includes(m.name))) toStrip.push(n);
     });
-    smoothChromeNormals(model);
+    smoothChromeNormals(model); smoothKromPutih(model);
     toStrip.forEach(n => n.parent && n.parent.remove(n));
 
     scene.add(model);
