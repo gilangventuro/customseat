@@ -293,6 +293,7 @@ def _cent(o):
     mi=np.zeros(len(me.polygons),dtype=np.int64); me.polygons.foreach_get('material_index',mi)
     return np.array([w[lp[a:a+t]].mean(0) for a,t in zip(st,tt)]),mi
 _WL,_WD,_WS=0.36,0.17,0.19/0.30
+_WZ=0.10   # baji krom tidak turun lebih dari ini di bawah bantalan (hilangkan lajur krom di tiang)
 for _n in ('Handrest_Kiri_02','Handrest_Tengah_02','Handrest_Kanan_04'):
     if _n not in bpy.data.objects: continue
     _o=bpy.data.objects[_n]; _me=_o.data
@@ -304,10 +305,12 @@ for _n in ('Handrest_Kiri_02','Handrest_Tengah_02','Handrest_Kanan_04'):
     bmesh.ops.bisect_plane(_bm,geom=_g,dist=1e-6,plane_co=(0,_y1-_WL,0),plane_no=(0,1,0))
     _g=_bm.verts[:]+_bm.edges[:]+_bm.faces[:]
     bmesh.ops.bisect_plane(_bm,geom=_g,dist=1e-6,plane_co=(0,_y1,_zb-_WD),plane_no=(0,_WS,1))
+    _g=_bm.verts[:]+_bm.edges[:]+_bm.faces[:]
+    bmesh.ops.bisect_plane(_bm,geom=_g,dist=1e-6,plane_co=(0,0,_zb-_WZ),plane_no=(0,0,1))   # potong lajur tipis di sisi belakang tiang
     _bm.to_mesh(_me); _bm.free(); _me.update()
     _c,_mi=_cent(_o); _nm=[m.name if m else '' for m in _me.materials]
     _bk=np.isin(_mi,[i for i,x in enumerate(_nm) if x.startswith('plastik_hitam')])
-    _s=_bk&(_c[:,1]>_y1-_WL)&(_c[:,2]+_WS*(_c[:,1]-_y1)-(_zb-_WD)>0)
+    _s=_bk&(_c[:,1]>_y1-_WL)&(_c[:,2]+_WS*(_c[:,1]-_y1)-(_zb-_WD)>0)&(_c[:,2]>_zb-_WZ)
     _me.materials.append(_kp); _mi[_s]=len(_me.materials)-1
     _me.polygons.foreach_set('material_index',_mi); _me.update()
     log('baji -> aluminium',_n,int(_s.sum()))
