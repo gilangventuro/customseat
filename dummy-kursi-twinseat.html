@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulator 3D - Twin Captain Seat (Dummy)</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261210j" as="fetch" crossorigin>
+<link rel="preload" href="assets/twin-seat-meshy.glb?v=20261210k" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -868,7 +868,7 @@ function makeNetTexture(){
   t.repeat.set(1/0.028, 1/0.028); t.anisotropy = 8; return t;
 }
 /* jaring kini bagian dari model utama (objek Jaring_Kiri_* / Jaring_Kanan_* di twin-seat-meshy.glb), tidak ada file jaring terpisah lagi */
-loader.load('assets/twin-seat-meshy.glb?v=20261210j',
+loader.load('assets/twin-seat-meshy.glb?v=20261210k',
   async gltf => {
     model = gltf.scene;
 

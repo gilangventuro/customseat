@@ -286,7 +286,7 @@ def _cent(o):
     tt=np.zeros(len(me.polygons),dtype=np.int64); me.polygons.foreach_get('loop_total',tt)
     mi=np.zeros(len(me.polygons),dtype=np.int64); me.polygons.foreach_get('material_index',mi)
     return np.array([w[lp[a:a+t]].mean(0) for a,t in zip(st,tt)]),mi
-_WL,_WD,_WS=0.36,0.12,0.14/0.30
+_WL,_WD,_WS=0.36,0.17,0.19/0.30
 for _n in ('Handrest_Kiri_02','Handrest_Tengah_02','Handrest_Kanan_04'):
     if _n not in bpy.data.objects: continue
     _o=bpy.data.objects[_n]; _me=_o.data
