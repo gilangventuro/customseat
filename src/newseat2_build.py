@@ -277,24 +277,6 @@ for nn in ('Footrest_Kiri_Bantalan','Footrest_Kanan_Bantalan'):
     uv.data.foreach_set('uv',np.stack([u,v],1).ravel())
 # ---- perbaikan yang sudah disepakati sebelumnya (diterapkan ulang pada geometri klaster 2)
 blk=canonmat['plastik_hitam']; alu=canonmat['aluminium']
-# ---- armrest versi 1: baji hitam tepat di bawah bantalan (sisi dekat sandaran, bagian 'A' dari user) -> putih krom metalik
-_kp=bpy.data.materials.new('krom_putih'); _kp.use_nodes=True
-_kb=[x for x in _kp.node_tree.nodes if x.type=='BSDF_PRINCIPLED'][0]
-_kb.inputs['Base Color'].default_value=(0.93,0.93,0.93,1); _kb.inputs['Metallic'].default_value=0.4; _kb.inputs['Roughness'].default_value=0.22; _kp.diffuse_color=(0.93,0.93,0.93,1)
-for _n in ('Handrest_Kiri_02','Handrest_Tengah_02','Handrest_Kanan_04'):
-    if _n not in bpy.data.objects: continue
-    _o=bpy.data.objects[_n]; _me=_o.data; _w=W(_o)
-    _lp=np.zeros(len(_me.loops),dtype=np.int64); _me.loops.foreach_get('vertex_index',_lp)
-    _st=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('loop_start',_st)
-    _tt=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('loop_total',_tt)
-    _mi=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('material_index',_mi)
-    _c=np.array([_w[_lp[a:a+t]].mean(0) for a,t in zip(_st,_tt)])
-    _nm=[m.name if m else '' for m in _me.materials]
-    _wal=np.isin(_mi,[i for i,x in enumerate(_nm) if 'walnut' in x])&(_c[:,2]>1.38)
-    _bk=np.isin(_mi,[i for i,x in enumerate(_nm) if x.startswith('plastik_hitam')])
-    _s=_bk&(_c[:,1]>_c[_wal,1].max()-0.35)&(_c[:,2]>_c[_wal,2].min()-0.09)
-    _me.materials.append(_kp); _mi[_s]=len(_me.materials)-1; _me.polygons.foreach_set('material_index',_mi); _me.update()
-    log('baji armrest -> krom putih',_n,int(_s.sum()))
 for m in bpy.data.materials:
     if m.name.startswith('plastik_hitam') and m.use_nodes:
         b=[n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'][0]
