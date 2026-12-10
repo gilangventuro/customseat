@@ -16,11 +16,41 @@ if _V3:
         M=np.array(o.matrix_world); v=np.zeros(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',v); return v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
     def _sv(o,w):
         o.parent=None; o.matrix_world.identity(); o.data.vertices.foreach_set('co',w.ravel()); o.data.update()
+    _M3={}
     for _n,_side in (('Silinder',-1),('Silinder.006',-1),('Silinder.001',1),('Silinder.002',1)):
-        _o=bpy.data.objects[_n]; _w=_wv(_o)
+        _o=bpy.data.objects[_n]; _w=_wv(_o); _M3[_n]=np.array(_o.matrix_world)[:3,:3]
         _w[:,0]+=(-1.502-_w[:,0].min()) if _side<0 else (1.588-_w[:,0].max())   # sisi luar armrest di x=-1.502 (kiri) / 1.588 (kanan), seperti versi 2 semula
         _sv(_o,_w)
     log('armrest versi 2 & 3 disejajarkan')
+    # ---- versi 3: ratakan & haluskan tutup lubang cup (tutup = slot bahan 4 & 5): permukaan tutup disamakan dengan permukaan sekitar (fit kuadratik) dan normal dihaluskan, sehingga tepi lubang tidak tampak
+    for _n in ('Silinder.006','Silinder.002'):
+        _o=bpy.data.objects[_n]; _me=_o.data; _w=_wv(_o); _flip=np.linalg.det(_M3[_n])<0
+        if _flip: _me.flip_normals()   # sisi kanan dicerminkan (skala -1): arah putar sisi dibalik agar menghadap keluar
+        _mi=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('material_index',_mi)
+        _lp=np.zeros(len(_me.loops),dtype=np.int64); _me.loops.foreach_get('vertex_index',_lp)
+        _st=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('loop_start',_st)
+        _tt=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('loop_total',_tt)
+        _N=np.array([c.vector for c in _me.corner_normals],dtype=np.float64) if False else None
+        _N=np.zeros(len(_me.loops)*3); _me.corner_normals.foreach_get('vector',_N); _N=_N.reshape(-1,3)@_M3[_n].T; _N*=(-1.0 if _flip else 1.0); _N/=np.linalg.norm(_N,axis=1)[:,None]   # normal lokal objek -> dunia (objek diputar/dicerminkan)
+        _lidv=[]
+        for _k in (4,5):
+            _ps=np.nonzero(_mi==_k)[0]
+            if len(_ps): _lidv.append(np.unique(np.concatenate([_lp[_st[i]:_st[i]+_tt[i]] for i in _ps])))
+        _alllid=np.unique(np.concatenate(_lidv)) if _lidv else np.zeros(0,np.int64)
+        for _lv in _lidv:
+            _c=_w[_lv,:2].mean(0); _R=float(np.hypot(*(_w[_lv,:2]-_c).T).max()); _d=np.hypot(_w[:,0]-_c[0],_w[:,1]-_c[1])
+            _zt=float(np.median(_w[_lv,2][_w[_lv,2]>1.40])); _ring=np.nonzero((_d>_R+0.02)&(_d<_R+0.08)&(np.abs(_w[:,2]-_zt)<0.025)&~np.isin(np.arange(len(_w)),_alllid))[0]
+            _x=_w[_ring,0]-_c[0]; _y=_w[_ring,1]-_c[1]; _A=np.stack([np.ones_like(_x),_x,_y],1)   # bidang (permukaan sekitar lubang hampir rata)
+            _cf=np.concatenate([np.linalg.lstsq(_A,_w[_ring,2],rcond=None)[0],[0,0,0]])
+            _f=lambda x,y:_cf[0]+_cf[1]*x+_cf[2]*y+_cf[3]*x*x+_cf[4]*x*y+_cf[5]*y*y
+            _top=_lv[_w[_lv,2]>1.40]
+            _w[_top,2]=_f(_w[_top,0]-_c[0],_w[_top,1]-_c[1])
+            _near=np.nonzero((_d<_R+0.05)&(_w[:,2]>1.40))[0]; _isn=np.zeros(len(_w),bool); _isn[_near]=True
+            _lm=_isn[_lp]
+            _gx=_cf[1]+2*_cf[3]*(_w[_lp[_lm],0]-_c[0])+_cf[4]*(_w[_lp[_lm],1]-_c[1]); _gy=_cf[2]+_cf[4]*(_w[_lp[_lm],0]-_c[0])+2*_cf[5]*(_w[_lp[_lm],1]-_c[1])
+            _nn=np.stack([-_gx,-_gy,np.ones_like(_gx)],1); _N[_lm]=_nn/np.linalg.norm(_nn,axis=1)[:,None]
+            log('tutup cup diratakan',_n,'zt',round(_zt,3),'bidang',np.round(_cf[:3],3),'R',round(_R,3),'ring',len(_ring),'top',len(_top),'loops',int(_lm.sum()))
+        _sv(_o,_w); _me.normals_split_custom_set(_N.tolist()); _me.update()
 names={o.name for o in bpy.data.objects if o.type=='MESH'}
 for o in bpy.data.objects:
     if o.type=='MESH':
