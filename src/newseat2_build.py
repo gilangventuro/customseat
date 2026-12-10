@@ -9,6 +9,19 @@ RIM=os.environ.get('RIM','0')=='1'   # rapikan kulit di sekeliling tepi cangkang
 def log(*a): print(*a,flush=True)
 bpy.ops.wm.open_mainfile(filepath=P+'SEATS ALLDILA UPDATE 2.blend')
 for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remove(m)
+# ---- armrest VERSI 3 = salinan versi 2 dengan lubang cup tertutup ('Silinder.006', digambar di sebelah kiri versi 2): geser ke posisi versi 2, lalu buat pasangan kanan dengan cermin
+_V3=False
+if 'Silinder.006' in bpy.data.objects and 'Silinder' in bpy.data.objects and 'Silinder.001' in bpy.data.objects:
+    def _wv(o):
+        M=np.array(o.matrix_world); v=np.zeros(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',v); return v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
+    def _sv(o,w):
+        o.parent=None; o.matrix_world.identity(); o.data.vertices.foreach_set('co',w.ravel()); o.data.update()
+    _a=_wv(bpy.data.objects['Silinder']); _b=_wv(bpy.data.objects['Silinder.001']); _c3=_wv(bpy.data.objects['Silinder.006'])
+    _dx=_a[:,0].min()-_c3[:,0].min(); _cx=(_a[:,0].min()+_b[:,0].max())/2
+    _o3=bpy.data.objects['Silinder.006']; _c3[:,0]+=_dx; _sv(_o3,_c3)
+    _r3=_o3.copy(); _r3.data=_o3.data.copy(); _r3.name='Silinder.v3R'; bpy.context.scene.collection.objects.link(_r3)
+    _w=_wv(_r3); _w[:,0]=2*_cx-_w[:,0]; _sv(_r3,_w); _r3.data.flip_normals(); _r3.data.update()
+    _V3=True; log('armrest versi 3 siap (geser x',round(float(_dx),3),', sumbu cermin',round(float(_cx),3),')')
 names={o.name for o in bpy.data.objects if o.type=='MESH'}
 for o in bpy.data.objects:
     if o.type=='MESH':
@@ -30,6 +43,7 @@ canon['Footrest_Kiri_Bantalan.001']='Footrest_Kanan_Bantalan'; canon['Footrest_K
 canon['Mesh_0.001']='Kursi_Kiri'; canon['Mesh_0.003']='Kursi_Kanan'
 log('objek model',len(canon))
 _ARMSRC=('Mesh_0','Mesh_0.002') if 'Mesh_0' in names else ('Silinder','Silinder.001')   # file terbaru: armrest = objek 'Silinder' (cakram sudah menyatu)
+_ARMPAIRS=[(_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan')]+([('Silinder.006','Armrest3_Kiri'),('Silinder.v3R','Armrest3_Kanan')] if _V3 else [])
 for _k,_nm in ((('Silinder','ArmrestBaru_Kiri_Silinder'),('Silinder.001','ArmrestBaru_Kanan_Silinder')) if _ARMSRC[0]=='Mesh_0' else ()):   # cakram bulat di panel armrest baru: ikut model baru saja
     if _k in canon: canon[_k]=_nm
 # ---- armrest MODEL BARU (panel samping besar): Mesh_0 = kiri, Mesh_0.002 = kanan. Bagian biru muda -> hitam, ungu -> kayu (dipetakan setelah bahan digabung)
@@ -42,7 +56,7 @@ def _armcls(m):   # biru muda -> hitam, hijau (list yang ditandai user) -> putih
             _c=_b[0].inputs['Base Color'].default_value
             if _c[1]>_c[0]*1.15 and _c[1]>_c[2]*1.15: return 'armrest_list'
     return 'satinfinishwalnut'
-for _k,_nm in ((_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan')):
+for _k,_nm in _ARMPAIRS:
     if _k in canon:
         canon[_k]=_nm; ARMBARU[_nm]=[_armcls(m) for m in bpy.data.objects[_k].data.materials]; _NONE_SLOTS[_nm]=[m is None for m in bpy.data.objects[_k].data.materials]
 # bahan bersufiks (.003/.004...) digabung ke satu bahan kanonik; dua kayu berbeda tetap dua
@@ -71,7 +85,7 @@ for k,main in canonmat.items():
 _al=bpy.data.materials.new('armrest_list'); _al.use_nodes=True
 _bb=[n for n in _al.node_tree.nodes if n.type=='BSDF_PRINCIPLED'][0]; _bb.inputs['Base Color'].default_value=(0.9,0.9,0.9,1); _bb.inputs['Metallic'].default_value=0; _bb.inputs['Roughness'].default_value=0.45; _al.diffuse_color=(0.9,0.9,0.9,1)
 canonmat['armrest_list']=_al
-for _k,_nm in ((_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan')):
+for _k,_nm in _ARMPAIRS:
     if _nm in ARMBARU:
         _me=bpy.data.objects[_k].data
         for _i,_mn in enumerate(ARMBARU[_nm]): _me.materials[_i]=canonmat[_mn]
@@ -125,7 +139,7 @@ def setW(o,w):
 keep=[]
 for k,v in canon.items():
     o=bpy.data.objects[k]; w=W(o); w[:,0]+=DX
-    if v in ('ArmrestBaru_Kiri','ArmrestBaru_Kanan'): w[:,0]+=(-1 if v.endswith('Kiri') else 1)*float(os.environ.get('ARMOUT','0.03'))   # armrest baru digeser keluar sedikit agar tidak tumpang tindih dengan kursi
+    if v.startswith('ArmrestBaru_') or v.startswith('Armrest3_'): w[:,0]+=(-1 if v.endswith('Kiri') else 1)*float(os.environ.get('ARMOUT','0.03'))   # armrest baru digeser keluar sedikit agar tidak tumpang tindih dengan kursi
     setW(o,w); keep.append(o)
 # ---- plat samping kursi kanan (30x30) diturunkan seperti foto referensi; handle polos (menempel di plat) ikut turun supaya tetap tersambung
 PLATE_DZ=float(os.environ.get('PLATE_DZ','0'))
@@ -135,7 +149,7 @@ for _k,_v in list(canon.items()):
         _o.data.vertices.foreach_set('co',_w.ravel()); _o.data.update(); log('turun',_v,PLATE_DZ)
 # ---- motif kayu armrest baru: UV Meshy bagian ungu tidak memetakan tekstur kayu (tampak polos) -> proyeksi bidang dari samping (y,z), serat memanjang horizontal
 for _nm,_cl in ARMBARU.items():
-    _o=bpy.data.objects.get({'ArmrestBaru_Kiri':_ARMSRC[0],'ArmrestBaru_Kanan':_ARMSRC[1]}[_nm])
+    _o=bpy.data.objects.get({_n2:_k2 for _k2,_n2 in _ARMPAIRS}[_nm])
     if _o is None or not _o.data.uv_layers: continue
     _me=_o.data; _uv=_me.uv_layers.active; _wi={i for i,c in enumerate(_cl) if c=='satinfinishwalnut'}
     _w=W(_o); _lv=np.zeros(len(_me.loops),dtype=np.int64); _me.loops.foreach_get('vertex_index',_lv)
