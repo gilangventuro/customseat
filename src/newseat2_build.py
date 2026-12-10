@@ -41,13 +41,13 @@ if _V3:
         for _lv in _lidv:
             _c=_w[_lv,:2].mean(0); _R=float(np.hypot(*(_w[_lv,:2]-_c).T).max()); _d=np.hypot(_w[:,0]-_c[0],_w[:,1]-_c[1])
             _V3LIDS.setdefault(_n,[]).append((float(_c[0]),float(_c[1]),float(np.ptp(_w[_lv,0])/2),float(np.ptp(_w[_lv,1])/2)))
-            _zt=float(np.median(_w[_lv,2][_w[_lv,2]>1.40])); _ring=np.nonzero((_d>_R+0.02)&(_d<_R+0.08)&(np.abs(_w[:,2]-_zt)<0.025)&~np.isin(np.arange(len(_w)),_alllid))[0]
-            _x=_w[_ring,0]-_c[0]; _y=_w[_ring,1]-_c[1]; _A=np.stack([np.ones_like(_x),_x,_y],1)   # bidang (permukaan sekitar lubang hampir rata)
-            _cf=np.concatenate([np.linalg.lstsq(_A,_w[_ring,2],rcond=None)[0],[0,0,0]])
+            _zt=float(np.median(_w[_lv,2][_w[_lv,2]>1.40])); _ring=np.nonzero((_d>_R+0.02)&(_d<_R+0.10)&(np.abs(_w[:,0]-_c[0])<0.115)&(np.abs(_w[:,2]-_zt)<0.05)&~np.isin(np.arange(len(_w)),_alllid))[0]
+            _x=_w[_ring,0]-_c[0]; _y=_w[_ring,1]-_c[1]; _A=np.stack([np.ones_like(_x),_x,_y,_x*_x,_x*_y,_y*_y],1)   # permukaan sekitar lubang (strip kayu melengkung ke samping)
+            _cf=np.linalg.lstsq(_A,_w[_ring,2],rcond=None)[0]
             _f=lambda x,y:_cf[0]+_cf[1]*x+_cf[2]*y+_cf[3]*x*x+_cf[4]*x*y+_cf[5]*y*y
             _top=_lv[_w[_lv,2]>1.40]
             _w[_top,2]=_f(_w[_top,0]-_c[0],_w[_top,1]-_c[1])
-            _near=np.nonzero((_d<_R+0.05)&(_w[:,2]>1.40))[0]; _isn=np.zeros(len(_w),bool); _isn[_near]=True
+            _near=np.nonzero((_d<_R+0.012)&(_w[:,2]>1.40))[0]; _isn=np.zeros(len(_w),bool); _isn[_near]=True
             _lm=_isn[_lp]
             _gx=_cf[1]+2*_cf[3]*(_w[_lp[_lm],0]-_c[0])+_cf[4]*(_w[_lp[_lm],1]-_c[1]); _gy=_cf[2]+_cf[4]*(_w[_lp[_lm],0]-_c[0])+2*_cf[5]*(_w[_lp[_lm],1]-_c[1])
             _nn=np.stack([-_gx,-_gy,np.ones_like(_gx)],1); _N[_lm]=_nn/np.linalg.norm(_nn,axis=1)[:,None]
@@ -178,24 +178,44 @@ for _k,_v in list(canon.items()):
     if _v in ('30 X 30--SEAT PLATE-1','HANDLE POLOS-1') and _k in bpy.data.objects and PLATE_DZ:
         _o=bpy.data.objects[_k]; _w=np.zeros(len(_o.data.vertices)*3); _o.data.vertices.foreach_get('co',_w); _w=_w.reshape(-1,3); _w[:,2]-=PLATE_DZ
         _o.data.vertices.foreach_set('co',_w.ravel()); _o.data.update(); log('turun',_v,PLATE_DZ)
-# ---- armrest versi 3: bidang kayu penutup cup dibuat bersih (elips halus, tepi tidak bergerigi); kayu di luar elips kembali hitam
+# ---- armrest versi 3 (Ambassador 2) = Ambassador 1 (versi 2) hanya lubang cup tertutup: pembagian bahan (kayu/hitam/putih) di bagian atas disalin dari versi 2 (face terdekat), tutup cup = kayu
+from mathutils import kdtree
+_KEY={_n:_k for _k,_n in _ARMPAIRS}
+def _fc(o):
+    me=o.data; n=len(me.polygons); c=np.zeros(n*3); me.polygons.foreach_get('center',c); m=np.zeros(n,np.int32); me.polygons.foreach_get('material_index',m); return c.reshape(-1,3),m
 for _k,_nm in _ARMPAIRS:
     if _k not in _V3LIDS: continue
-    _o=bpy.data.objects[_k]; _me=_o.data; _np=len(_me.polygons); _cl=ARMBARU[_nm]
-    _wi=_cl.index('satinfinishwalnut'); _bi=_cl.index('plastik_hitam')
-    _cc=np.zeros(_np*3); _me.polygons.foreach_get('center',_cc); _cc=_cc.reshape(-1,3)
-    _nr=np.zeros(_np*3); _me.polygons.foreach_get('normal',_nr); _nr=_nr.reshape(-1,3)
-    _mi=np.zeros(_np,np.int32); _me.polygons.foreach_get('material_index',_mi)
+    _src=bpy.data.objects[_KEY[_nm.replace('Armrest3_','ArmrestBaru_')]]; _o=bpy.data.objects[_k]; _me=_o.data
+    _cs,_ms=_fc(_src); _cd,_md=_fc(_o); _sn=[m.name if m else '' for m in _src.data.materials]
+    _dn=[m.name if m else '' for m in _me.materials]
+    _ix=np.nonzero(_cs[:,2]>1.25)[0]; _kd=kdtree.KDTree(len(_ix))
+    for _t,_i in enumerate(_ix): _kd.insert(tuple(_cs[_i]),_t)
+    _kd.balance()
+    _newmi=_md.copy(); _cnt=0
+    for _f in np.nonzero(_cd[:,2]>1.30)[0]:
+        _co,_t,_dist=_kd.find(tuple(_cd[_f]))
+        if _dist>0.03: continue
+        _nmx=_sn[_ms[_ix[_t]]]
+        if _nmx not in _dn:
+            _me.materials.append(_src.data.materials[_ms[_ix[_t]]]); _dn.append(_nmx)
+        _newmi[_f]=_dn.index(_nmx); _cnt+=1
+    _wi=[i for i,x in enumerate(_dn) if x.startswith('satinfinishwalnut')][0]
     _dxo=(-1 if _nm.endswith('Kiri') else 1)*float(os.environ.get('ARMOUT','0.03'))
-    _in=np.zeros(_np,bool); _zone=np.zeros(_np,bool)
+    _in=np.zeros(len(_cd),bool)
     for (_cx,_cy,_a,_b) in _V3LIDS[_k]:
-        _e=((_cc[:,0]-_cx-_dxo)/(_a+0.012))**2+((_cc[:,1]-_cy)/(_b+0.03))**2
-        _in|=_e<1; _zone|=_e<3.2
-    _top=(np.abs(_nr[:,2])>0.5)&(_cc[:,2]>1.36)
-    _iswood=np.isin(_mi,[i for i,c in enumerate(_cl) if c=='satinfinishwalnut'])
-    _tb=_top&_zone&~_in&_iswood; _tw=_top&_in&~_iswood
-    _mi[_top&_in]=_wi; _mi[_tb]=_bi
-    _me.polygons.foreach_set('material_index',_mi); _me.update(); log('tutup cup dirapikan',_nm,'jadi hitam',int(_tb.sum()),'jadi kayu',int(_tw.sum()))
+        _in|=(((_cd[:,0]-_cx-_dxo)/(_a+0.008))**2+((_cd[:,1]-_cy)/(_b+0.008))**2<1)&(_cd[:,2]>1.36)
+    # tutup cup: kayu hanya di dalam lebar strip kayu versi 2 (batas kiri-kanan strip diambil dari versi 2 di ketinggian y yang sama), di luarnya hitam -> tepi bersih seperti Ambassador 1
+    _bi=[i for i,x in enumerate(_dn) if x.startswith('plastik_hitam')][0]
+    _wsrc=np.array([x.startswith('satinfinishwalnut') for x in _sn])[_ms]
+    _pd=np.zeros(len(_me.polygons)*3); _me.polygons.foreach_get('normal',_pd); _pd=_pd.reshape(-1,3)
+    for (_cx,_cy,_a,_b) in _V3LIDS[_k]:
+        _band=_wsrc&(_cs[:,2]>1.42)&(np.abs(_cs[:,1]-_cy)<_b+0.04)
+        _xlo,_xhi=np.percentile(_cs[_band,0],[0.5,99.5])
+        _sel=(((_cd[:,0]-_cx-_dxo)/(_a+0.02))**2+((_cd[:,1]-_cy)/(_b+0.02))**2<1)&(_cd[:,2]>1.36)&(np.abs(_pd[:,2])>0.5)
+        _newmi[_sel&(_cd[:,0]>=_xlo)&(_cd[:,0]<=_xhi)]=_wi; _newmi[_sel&((_cd[:,0]<_xlo)|(_cd[:,0]>_xhi))]=_bi
+        log('batas strip kayu',_nm,round(float(_xlo),3),round(float(_xhi),3))
+    _me.polygons.foreach_set('material_index',_newmi); _me.update()
+    log('versi 3 disamakan dgn versi 2:',_nm,'face disalin',_cnt,'tutup cup kayu',int(_in.sum()))
 # ---- motif kayu armrest baru: UV Meshy bagian ungu tidak memetakan tekstur kayu (tampak polos) -> proyeksi bidang dari samping (y,z), serat memanjang horizontal
 for _nm,_cl in ARMBARU.items():
     _o=bpy.data.objects.get({_n2:_k2 for _k2,_n2 in _ARMPAIRS}[_nm])
