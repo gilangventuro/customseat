@@ -21,6 +21,12 @@ if 'Silinder.006' in bpy.data.objects and 'Silinder' in bpy.data.objects and 'Si
     _o3=bpy.data.objects['Silinder.006']; _c3[:,0]+=_dx; _sv(_o3,_c3)
     _r3=_o3.copy(); _r3.data=_o3.data.copy(); _r3.name='Silinder.v3R'; bpy.context.scene.collection.objects.link(_r3)
     _w=_wv(_r3); _w[:,0]=2*_cx-_w[:,0]; _sv(_r3,_w); _r3.data.flip_normals(); _r3.data.update()
+    for _ln in ('Silinder.004','Silinder.005'):   # tutup lubang cup (cakram kecil) milik versi 3
+        if _ln not in bpy.data.objects: continue
+        _lo=bpy.data.objects[_ln]; _lw=_wv(_lo); _lw[:,0]+=_dx; _sv(_lo,_lw)
+        _lr=_lo.copy(); _lr.data=_lo.data.copy(); _lr.name=_ln+'.v3R'; bpy.context.scene.collection.objects.link(_lr)
+        _lw=_wv(_lr); _lw[:,0]=2*_cx-_lw[:,0]; _sv(_lr,_lw); _lr.data.flip_normals(); _lr.data.update()
+        log('tutup cup v3',_ln,[m.name if m else None for m in _lo.data.materials])
     _V3=True; log('armrest versi 3 siap (geser x',round(float(_dx),3),', sumbu cermin',round(float(_cx),3),')')
 names={o.name for o in bpy.data.objects if o.type=='MESH'}
 for o in bpy.data.objects:
@@ -56,6 +62,8 @@ def _armcls(m):   # biru muda -> hitam, hijau (list yang ditandai user) -> putih
             _c=_b[0].inputs['Base Color'].default_value
             if _c[1]>_c[0]*1.15 and _c[1]>_c[2]*1.15: return 'armrest_list'
     return 'satinfinishwalnut'
+for _ln,_cn in (('Silinder.004','Armrest3_Kiri_Tutup1'),('Silinder.005','Armrest3_Kiri_Tutup2'),('Silinder.004.v3R','Armrest3_Kanan_Tutup1'),('Silinder.005.v3R','Armrest3_Kanan_Tutup2')):
+    if _V3 and _ln in canon: canon[_ln]=_cn
 for _k,_nm in _ARMPAIRS:
     if _k in canon:
         canon[_k]=_nm; ARMBARU[_nm]=[_armcls(m) for m in bpy.data.objects[_k].data.materials]; _NONE_SLOTS[_nm]=[m is None for m in bpy.data.objects[_k].data.materials]
@@ -160,6 +168,14 @@ for _nm,_cl in ARMBARU.items():
     for _i in np.nonzero(np.isin(_pm,list(_wi)))[0]: _sel[_ls[_i]:_ls[_i]+_lc[_i]]=True
     _q=_w[_lv]; _uvs[_sel]=np.stack([_q[_sel,1]*3.0,_q[_sel,2]*3.0],1)
     _uv.data.foreach_set('uv',_uvs.ravel()); log('UV kayu armrest',_nm,int(_sel.sum()))
+# tutup lubang cup versi 3: kayu bantalan + UV bidang dari samping seperti armrest
+for _ln in ('Silinder.004','Silinder.005','Silinder.004.v3R','Silinder.005.v3R'):
+    _lo=bpy.data.objects.get(_ln)
+    if _lo is None or _ln not in canon: continue
+    _me=_lo.data; _me.materials.clear(); _me.materials.append(canonmat['satinfinishwalnut'])
+    if not _me.uv_layers: _me.uv_layers.new(name='UVMap')
+    _w=W(_lo); _lv=np.zeros(len(_me.loops),dtype=np.int64); _me.loops.foreach_get('vertex_index',_lv); _q=_w[_lv]
+    _me.uv_layers.active.data.foreach_set('uv',np.stack([_q[:,1]*3.0,_q[:,2]*3.0],1).ravel()); log('tutup cup -> kayu',_ln)
 _ks={o.name for o in keep}
 for o in list(bpy.data.objects):
     if o.name not in _ks: bpy.data.objects.remove(o,do_unlink=True)
