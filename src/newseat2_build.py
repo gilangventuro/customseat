@@ -277,6 +277,34 @@ for nn in ('Footrest_Kiri_Bantalan','Footrest_Kanan_Bantalan'):
     uv.data.foreach_set('uv',np.stack([u,v],1).ravel())
 # ---- perbaikan yang sudah disepakati sebelumnya (diterapkan ulang pada geometri klaster 2)
 blk=canonmat['plastik_hitam']; alu=canonmat['aluminium']
+# ---- putih krom metalik: (A) baji hitam tepat di bawah bantalan armrest versi 1 (dipotong bersih dgn bidang, tepi tidak bergerigi), (B) cangkang bawah armrest kiri (bahan aluminium)
+_kp=alu   # warna A = warna B (aluminium krom, sama dengan cangkang bawah)
+def _cent(o):
+    me=o.data; w=W(o)
+    lp=np.zeros(len(me.loops),dtype=np.int64); me.loops.foreach_get('vertex_index',lp)
+    st=np.zeros(len(me.polygons),dtype=np.int64); me.polygons.foreach_get('loop_start',st)
+    tt=np.zeros(len(me.polygons),dtype=np.int64); me.polygons.foreach_get('loop_total',tt)
+    mi=np.zeros(len(me.polygons),dtype=np.int64); me.polygons.foreach_get('material_index',mi)
+    return np.array([w[lp[a:a+t]].mean(0) for a,t in zip(st,tt)]),mi
+_WL,_WD,_WS=0.36,0.12,0.14/0.30
+for _n in ('Handrest_Kiri_02','Handrest_Tengah_02','Handrest_Kanan_04'):
+    if _n not in bpy.data.objects: continue
+    _o=bpy.data.objects[_n]; _me=_o.data
+    _c,_mi=_cent(_o); _nm=[m.name if m else '' for m in _me.materials]
+    _wal=np.isin(_mi,[i for i,x in enumerate(_nm) if 'walnut' in x])&(_c[:,2]>1.38)
+    _y1=float(_c[_wal,1].max()); _zb=float(_c[_wal,2].min())
+    _bm=bmesh.new(); _bm.from_mesh(_me)
+    _g=_bm.verts[:]+_bm.edges[:]+_bm.faces[:]
+    bmesh.ops.bisect_plane(_bm,geom=_g,dist=1e-6,plane_co=(0,_y1-_WL,0),plane_no=(0,1,0))
+    _g=_bm.verts[:]+_bm.edges[:]+_bm.faces[:]
+    bmesh.ops.bisect_plane(_bm,geom=_g,dist=1e-6,plane_co=(0,_y1,_zb-_WD),plane_no=(0,_WS,1))
+    _bm.to_mesh(_me); _bm.free(); _me.update()
+    _c,_mi=_cent(_o); _nm=[m.name if m else '' for m in _me.materials]
+    _bk=np.isin(_mi,[i for i,x in enumerate(_nm) if x.startswith('plastik_hitam')])
+    _s=_bk&(_c[:,1]>_y1-_WL)&(_c[:,2]+_WS*(_c[:,1]-_y1)-(_zb-_WD)>0)
+    _me.materials.append(_kp); _mi[_s]=len(_me.materials)-1
+    _me.polygons.foreach_set('material_index',_mi); _me.update()
+    log('baji -> aluminium',_n,int(_s.sum()))
 for m in bpy.data.materials:
     if m.name.startswith('plastik_hitam') and m.use_nodes:
         b=[n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'][0]
