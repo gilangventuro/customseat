@@ -10,6 +10,7 @@ def log(*a): print(*a,flush=True)
 bpy.ops.wm.open_mainfile(filepath=P+'SEATS ALLDILA UPDATE 2.blend')
 for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remove(m)
 # ---- armrest versi 2 (Silinder, Silinder.001) & versi 3 (Silinder.006 kiri, Silinder.002 kanan; lubang cup sudah tertutup di mesh) disimpan user di posisi berbeda di file Blender -> sejajarkan semuanya ke posisi kursi
+_V3LIDS={}
 _V3=all(n in bpy.data.objects for n in ('Silinder','Silinder.001','Silinder.002','Silinder.006'))
 if _V3:
     def _wv(o):
@@ -39,6 +40,7 @@ if _V3:
         _alllid=np.unique(np.concatenate(_lidv)) if _lidv else np.zeros(0,np.int64)
         for _lv in _lidv:
             _c=_w[_lv,:2].mean(0); _R=float(np.hypot(*(_w[_lv,:2]-_c).T).max()); _d=np.hypot(_w[:,0]-_c[0],_w[:,1]-_c[1])
+            _V3LIDS.setdefault(_n,[]).append((float(_c[0]),float(_c[1]),float(np.ptp(_w[_lv,0])/2),float(np.ptp(_w[_lv,1])/2)))
             _zt=float(np.median(_w[_lv,2][_w[_lv,2]>1.40])); _ring=np.nonzero((_d>_R+0.02)&(_d<_R+0.08)&(np.abs(_w[:,2]-_zt)<0.025)&~np.isin(np.arange(len(_w)),_alllid))[0]
             _x=_w[_ring,0]-_c[0]; _y=_w[_ring,1]-_c[1]; _A=np.stack([np.ones_like(_x),_x,_y],1)   # bidang (permukaan sekitar lubang hampir rata)
             _cf=np.concatenate([np.linalg.lstsq(_A,_w[_ring,2],rcond=None)[0],[0,0,0]])
@@ -176,6 +178,24 @@ for _k,_v in list(canon.items()):
     if _v in ('30 X 30--SEAT PLATE-1','HANDLE POLOS-1') and _k in bpy.data.objects and PLATE_DZ:
         _o=bpy.data.objects[_k]; _w=np.zeros(len(_o.data.vertices)*3); _o.data.vertices.foreach_get('co',_w); _w=_w.reshape(-1,3); _w[:,2]-=PLATE_DZ
         _o.data.vertices.foreach_set('co',_w.ravel()); _o.data.update(); log('turun',_v,PLATE_DZ)
+# ---- armrest versi 3: bidang kayu penutup cup dibuat bersih (elips halus, tepi tidak bergerigi); kayu di luar elips kembali hitam
+for _k,_nm in _ARMPAIRS:
+    if _k not in _V3LIDS: continue
+    _o=bpy.data.objects[_k]; _me=_o.data; _np=len(_me.polygons); _cl=ARMBARU[_nm]
+    _wi=_cl.index('satinfinishwalnut'); _bi=_cl.index('plastik_hitam')
+    _cc=np.zeros(_np*3); _me.polygons.foreach_get('center',_cc); _cc=_cc.reshape(-1,3)
+    _nr=np.zeros(_np*3); _me.polygons.foreach_get('normal',_nr); _nr=_nr.reshape(-1,3)
+    _mi=np.zeros(_np,np.int32); _me.polygons.foreach_get('material_index',_mi)
+    _dxo=(-1 if _nm.endswith('Kiri') else 1)*float(os.environ.get('ARMOUT','0.03'))
+    _in=np.zeros(_np,bool); _zone=np.zeros(_np,bool)
+    for (_cx,_cy,_a,_b) in _V3LIDS[_k]:
+        _e=((_cc[:,0]-_cx-_dxo)/(_a+0.012))**2+((_cc[:,1]-_cy)/(_b+0.03))**2
+        _in|=_e<1; _zone|=_e<3.2
+    _top=(np.abs(_nr[:,2])>0.5)&(_cc[:,2]>1.36)
+    _iswood=np.isin(_mi,[i for i,c in enumerate(_cl) if c=='satinfinishwalnut'])
+    _tb=_top&_zone&~_in&_iswood; _tw=_top&_in&~_iswood
+    _mi[_top&_in]=_wi; _mi[_tb]=_bi
+    _me.polygons.foreach_set('material_index',_mi); _me.update(); log('tutup cup dirapikan',_nm,'jadi hitam',int(_tb.sum()),'jadi kayu',int(_tw.sum()))
 # ---- motif kayu armrest baru: UV Meshy bagian ungu tidak memetakan tekstur kayu (tampak polos) -> proyeksi bidang dari samping (y,z), serat memanjang horizontal
 for _nm,_cl in ARMBARU.items():
     _o=bpy.data.objects.get({_n2:_k2 for _k2,_n2 in _ARMPAIRS}[_nm])
@@ -188,6 +208,8 @@ for _nm,_cl in ARMBARU.items():
     _sel=np.zeros(len(_me.loops),bool)
     for _i in np.nonzero(np.isin(_pm,list(_wi)))[0]: _sel[_ls[_i]:_ls[_i]+_lc[_i]]=True
     _q=_w[_lv]; _uvs[_sel]=np.stack([_q[_sel,1]*3.0,_q[_sel,2]*3.0],1)
+    _pn=np.zeros(len(_me.polygons)*3); _me.polygons.foreach_get('normal',_pn); _pnz=np.abs(_pn.reshape(-1,3)[:,2])>0.6   # permukaan atas: proyeksi dari atas (y,x) supaya serat kayu terlihat
+    _pl=np.repeat(_pnz,_lc); _tp=_sel&_pl; _uvs[_tp]=np.stack([_q[_tp,1]*3.0,_q[_tp,0]*3.0],1)
     _uv.data.foreach_set('uv',_uvs.ravel()); log('UV kayu armrest',_nm,int(_sel.sum()))
 _ks={o.name for o in keep}
 for o in list(bpy.data.objects):
