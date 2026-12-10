@@ -681,15 +681,16 @@ function renderLogo(){
 }
 /* ---------- aksesori: armrest & legrest bisa dilepas/dipasang ---------- */
 const ACC = [
-  {noList:true, key:'handrest_kiri',  label:'Armrest Kiri',  match:'Handrest_Kiri',  kind:'hand', grp:'lama'},
-  {key:'handrest_tengah', label:'Armrest Tengah', match:'Handrest_Tengah', kind:'mid', grp:'lama'},
-  {key:'handrest_kanan', label:'Armrest Kanan', match:'Handrest_Kanan', skip:'Tuas', kind:'hand', grp:'lama'}   /* tuas (stick merah) tetap terpasang saat armrest kanan dilepas */,
-  {noList:true, key:'armbaru_kiri', label:'Armrest Baru Kiri', match:'ArmrestBaru_Kiri', kind:'hand', grp:'baru'},
-  {key:'armbaru_kanan', label:'Armrest Baru Kanan', match:'ArmrestBaru_Kanan', kind:'hand', grp:'baru'},
-  {noList:true, key:'arm3_kiri', label:'Armrest Kiri', match:'Armrest3_Kiri', kind:'hand', grp:'v3'},
-  {key:'arm3_kanan', label:'Armrest Kanan', match:'Armrest3_Kanan', kind:'hand', grp:'v3'},
+  {kiri:true, key:'handrest_kiri',  label:'Armrest Kiri',  match:'Handrest_Kiri',  kind:'hand', grp:'lama'},
+  {key:'handrest_tengah', label:'Armrest Tengah', match:'Handrest_Tengah', kind:'mid'},
+  {key:'handrest_kanan', label:'Armrest Kanan', match:'Handrest_Kanan', skip:'Tuas', kind:'hand'}   /* tuas (stick merah) tetap terpasang saat armrest kanan dilepas */,
+  {kiri:true, key:'armbaru_kiri', label:'Armrest Baru Kiri', match:'ArmrestBaru_Kiri', kind:'hand', grp:'baru'},
+  {key:'armbaru_kanan', label:'Armrest Baru Kanan', match:'ArmrestBaru_Kanan', kind:'hand', grp:'none'},
+  {kiri:true, key:'arm3_kiri', label:'Armrest Kiri', match:'Armrest3_Kiri', kind:'hand', grp:'v3'},
+  {key:'arm3_kanan', label:'Armrest Kanan', match:'Armrest3_Kanan', kind:'hand', grp:'none'},
   {key:'footrest', label:'Legrest', match:'Footrest_', alt:'Jahitan_Legrest', kind:'foot'},   /* jahitan legrest ikut lepas */   /* kiri & kanan lepas bersamaan */
 ];
+/* model armrest hanya bisa dipilih untuk Armrest Kiri; Armrest Kanan & Tengah selalu model Alpha (hanya pasang/lepas). grp:'none' = tidak pernah ditampilkan */
 let armModel = 'lama';   /* model armrest aktif: 'lama' (kayu melengkung) atau 'baru' (panel samping besar) atau 'v3' (sama dengan baru, lubang cup tertutup) */
 const accOn = a => !a.grp || a.grp === armModel;
 ACC.forEach(a => { a.nodes = []; a.base = []; a.dir = new THREE.Vector3(); a.target = 0; a.progress = 0; });
@@ -729,7 +730,10 @@ function updateAccessories(){
   });
 }
 function renderAcc(){
-  const list = ACC.filter(a => a.nodes.length && accOn(a) && !a.noList);   /* armrest kiri tidak ditampilkan di daftar (tidak bisa dilepas pengguna) */
+  /* Armrest Kiri = pilihan model (Alpha / Ambassador / Ambassador 2) atau Lepas; lainnya hanya Pasang / Lepas */
+  const kiri = ACC.find(a => a.kiri && a.grp === armModel && a.nodes.length);
+  const rest = ACC.filter(a => a.nodes.length && accOn(a) && !a.kiri);
+  const list = (kiri ? [kiri] : []).concat(rest);
   if (!list.length) return;
   const open = state.open === 'acc';
   const off = list.filter(a => a.target).length;
@@ -737,10 +741,10 @@ function renderAcc(){
   el.innerHTML = `<button class="part-row"><span class="acc-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M12 4v6M5 14h14M7 14v6M17 14v6"/></svg></span>
     <span class="t"><b>Aksesoris</b><small>${off?off+' dilepas':'Semua terpasang'}</small></span>
     <svg class="chev" width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></button>
-    <div class="part-body"><div class="acc-list"><div class="acc-row"><span>Model Armrest</span><span><button class="acc-btn ${armModel==='lama'?'on':''}" data-m="lama">Alpha</button> <button class="acc-btn ${armModel==='baru'?'on':''}" data-m="baru">Ambassador</button> <button class="acc-btn ${armModel==='v3'?'on':''}" data-m="v3">Ambassador 2</button></span></div>${list.map(a => `<div class="acc-row"><span>${a.label}</span><button class="acc-btn ${a.target?'on':''}" data-k="${a.key}">${a.target?'Pasang':'Lepas'}</button></div>`).join('')}</div>
+    <div class="part-body"><div class="acc-list"><div class="acc-row"><span>Armrest Kiri</span><span><button class="acc-btn ${armModel==='lama'&&!(kiri&&kiri.target)?'on':''}" data-m="lama">Alpha</button> <button class="acc-btn ${armModel==='baru'&&!(kiri&&kiri.target)?'on':''}" data-m="baru">Ambassador 1</button> <button class="acc-btn ${armModel==='v3'&&!(kiri&&kiri.target)?'on':''}" data-m="v3">Ambassador 2</button> <button class="acc-btn ${kiri&&kiri.target?'on':''}" data-k="${kiri?kiri.key:''}">Lepas</button></span></div>${rest.map(a => `<div class="acc-row"><span>${a.label}</span><button class="acc-btn ${a.target?'on':''}" data-k="${a.key}">${a.target?'Pasang':'Lepas'}</button></div>`).join('')}</div>
       <button class="acc-all">${off===list.length?'Pasang semua':'Lepas semua'}</button></div>`;
   el.querySelector('.part-row').onclick = () => { state.open = open ? null : 'acc'; renderParts(); };
-  el.querySelectorAll('.acc-btn[data-m]').forEach(b => b.onclick = () => { armModel = b.dataset.m; renderParts(); });
+  el.querySelectorAll('.acc-btn[data-m]').forEach(b => b.onclick = () => { armModel = b.dataset.m; ACC.forEach(a => { if (a.kiri) a.target = 0; }); renderParts(); });
   el.querySelectorAll('.acc-btn[data-k]').forEach(b => b.onclick = () => { const a = ACC.find(x => x.key === b.dataset.k); a.target = a.target ? 0 : 1; renderParts(); });
   el.querySelector('.acc-all').onclick = () => { const to = off===list.length ? 0 : 1; list.forEach(a => a.target = to); renderParts(); };
   partsEl.appendChild(el);
