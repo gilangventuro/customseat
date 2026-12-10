@@ -279,6 +279,12 @@ for nn in ('Footrest_Kiri_Bantalan','Footrest_Kanan_Bantalan'):
 blk=canonmat['plastik_hitam']; alu=canonmat['aluminium']
 # ---- putih krom metalik: (A) baji hitam tepat di bawah bantalan armrest versi 1 (dipotong bersih dgn bidang, tepi tidak bergerigi), (B) cangkang bawah armrest kiri (bahan aluminium)
 _kp=alu   # warna A = warna B (aluminium krom, sama dengan cangkang bawah)
+# punggung armrest versi 1: lis kayu di belakang lengan memakai kayu berbeda (.001, tampak pucat) -> samakan dengan kayu bantalan
+for _n in ('Handrest_Kiri_02','Handrest_Tengah_02','Handrest_Kanan_04'):
+    if _n not in bpy.data.objects: continue
+    _me=bpy.data.objects[_n].data
+    for _i,_m in enumerate(_me.materials):
+        if _m and _m.name=='satinfinishwalnut.001': _me.materials[_i]=canonmat['satinfinishwalnut']; log('lis punggung armrest -> kayu bantalan',_n,_i)
 def _cent(o):
     me=o.data; w=W(o)
     lp=np.zeros(len(me.loops),dtype=np.int64); me.loops.foreach_get('vertex_index',lp)
