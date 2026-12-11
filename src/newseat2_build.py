@@ -11,28 +11,27 @@ bpy.ops.wm.open_mainfile(filepath=P+'SEATS ALLDILA UPDATE 2.blend')
 for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remove(m)
 # ---- armrest versi 2 (Silinder, Silinder.001) & versi 3 (Silinder.006 kiri, Silinder.002 kanan; lubang cup sudah tertutup di mesh) disimpan user di posisi berbeda di file Blender -> sejajarkan semuanya ke posisi kursi
 _V3LIDS={}
-_V3=all(n in bpy.data.objects for n in ('Silinder','Silinder.001','Silinder.002','Silinder.006'))
+_V3=all(n in bpy.data.objects for n in ('Silinder','Silinder.006'))   # sisi kanan armrest Ambassador sudah dihapus user dari file Blender (kanan hanya Alpha)
 if _V3:
     def _wv(o):
         M=np.array(o.matrix_world); v=np.zeros(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',v); return v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
     def _sv(o,w):
         o.parent=None; o.matrix_world.identity(); o.data.vertices.foreach_set('co',w.ravel()); o.data.update()
     _M3={}
-    for _n,_side in (('Silinder',-1),('Silinder.006',-1),('Silinder.001',1),('Silinder.002',1)):
+    for _n,_side in [x for x in (('Silinder',-1),('Silinder.006',-1),('Silinder.001',1),('Silinder.002',1)) if x[0] in bpy.data.objects]:
         _o=bpy.data.objects[_n]; _w=_wv(_o); _M3[_n]=np.array(_o.matrix_world)[:3,:3]
         _w[:,0]+=(-1.502-_w[:,0].min()) if _side<0 else (1.588-_w[:,0].max())   # sisi luar armrest di x=-1.502 (kiri) / 1.588 (kanan), seperti versi 2 semula
         _sv(_o,_w)
     log('armrest versi 2 & 3 disejajarkan')
     # ---- versi 3: ratakan & haluskan tutup lubang cup (tutup = slot bahan 4 & 5): permukaan tutup disamakan dengan permukaan sekitar (fit kuadratik) dan normal dihaluskan, sehingga tepi lubang tidak tampak
-    for _n in ('Silinder.006','Silinder.002'):
+    for _n in [x for x in ('Silinder.006','Silinder.002') if x in bpy.data.objects]:
         _o=bpy.data.objects[_n]; _me=_o.data; _w=_wv(_o); _flip=np.linalg.det(_M3[_n])<0
-        if _flip: _me.flip_normals()   # sisi kanan dicerminkan (skala -1): arah putar sisi dibalik agar menghadap keluar
         _mi=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('material_index',_mi)
         _lp=np.zeros(len(_me.loops),dtype=np.int64); _me.loops.foreach_get('vertex_index',_lp)
         _st=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('loop_start',_st)
         _tt=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('loop_total',_tt)
         _N=np.array([c.vector for c in _me.corner_normals],dtype=np.float64) if False else None
-        _N=np.zeros(len(_me.loops)*3); _me.corner_normals.foreach_get('vector',_N); _N=_N.reshape(-1,3)@_M3[_n].T; _N*=(-1.0 if _flip else 1.0); _N/=np.linalg.norm(_N,axis=1)[:,None]   # normal lokal objek -> dunia (objek diputar/dicerminkan)
+        _N=np.zeros(len(_me.loops)*3); _me.corner_normals.foreach_get('vector',_N); _N=_N.reshape(-1,3)   # normal lain dibiarkan seperti aslinya (sama seperti Ambassador 1); normal tutup cup memakai konvensi yang sama (dunia -> lokal objek)
         _lidv=[]
         for _k in (4,5):
             _ps=np.nonzero(_mi==_k)[0]
@@ -50,7 +49,13 @@ if _V3:
             _near=np.nonzero((_d<_R+0.012)&(_w[:,2]>1.40))[0]; _isn=np.zeros(len(_w),bool); _isn[_near]=True
             _lm=_isn[_lp]
             _gx=_cf[1]+2*_cf[3]*(_w[_lp[_lm],0]-_c[0])+_cf[4]*(_w[_lp[_lm],1]-_c[1]); _gy=_cf[2]+_cf[4]*(_w[_lp[_lm],0]-_c[0])+2*_cf[5]*(_w[_lp[_lm],1]-_c[1])
-            _nn=np.stack([-_gx,-_gy,np.ones_like(_gx)],1); _N[_lm]=_nn/np.linalg.norm(_nn,axis=1)[:,None]
+            _nn=np.stack([-_gx,-_gy,np.ones_like(_gx)],1); _nn=_nn/np.linalg.norm(_nn,axis=1)[:,None]
+            _isr=np.zeros(len(_w),bool); _isr[_ring]=True; _rl=_isr[_lp]   # normal tutup = fit kuadratik dari normal asli strip kayu di sekitarnya (konvensi sama, tanpa batas lingkaran)
+            _rx=_w[_lp[_rl],0]-_c[0]; _ry=_w[_lp[_rl],1]-_c[1]; _RA=np.stack([np.ones_like(_rx),_rx,_ry,_rx*_rx,_rx*_ry,_ry*_ry],1)
+            _qx=_w[_lp[_lm],0]-_c[0]; _qy=_w[_lp[_lm],1]-_c[1]; _QA=np.stack([np.ones_like(_qx),_qx,_qy,_qx*_qx,_qx*_qy,_qy*_qy],1)
+            _nl=np.stack([_QA@np.linalg.lstsq(_RA,_N[_rl][:,_j],rcond=None)[0] for _j in range(3)],1); _nl=_nl/np.linalg.norm(_nl,axis=1)[:,None]
+            log('normal strip rata2',np.round(_N[_rl].mean(0),3),'normal tutup rata2',np.round(_nl.mean(0),3),'lama',np.round((_nn@_M3[_n]).mean(0),3))
+            _N[_lm]=_nl
             log('tutup cup diratakan',_n,'zt',round(_zt,3),'bidang',np.round(_cf[:3],3),'R',round(_R,3),'ring',len(_ring),'top',len(_top),'loops',int(_lm.sum()))
         _sv(_o,_w); _me.normals_split_custom_set(_N.tolist()); _me.update()
 names={o.name for o in bpy.data.objects if o.type=='MESH'}
@@ -74,7 +79,7 @@ canon['Footrest_Kiri_Bantalan.001']='Footrest_Kanan_Bantalan'; canon['Footrest_K
 canon['Mesh_0.001']='Kursi_Kiri'; canon['Mesh_0.003']='Kursi_Kanan'
 log('objek model',len(canon))
 _ARMSRC=('Mesh_0','Mesh_0.002') if 'Mesh_0' in names else ('Silinder','Silinder.001')   # file terbaru: armrest = objek 'Silinder' (cakram sudah menyatu)
-_ARMPAIRS=[(_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan')]+([('Silinder.006','Armrest3_Kiri'),('Silinder.002','Armrest3_Kanan')] if _V3 else [])
+_ARMPAIRS=[x for x in [(_ARMSRC[0],'ArmrestBaru_Kiri'),(_ARMSRC[1],'ArmrestBaru_Kanan')]+([('Silinder.006','Armrest3_Kiri'),('Silinder.002','Armrest3_Kanan')] if _V3 else []) if x[0] in bpy.data.objects]
 for _k,_nm in ((('Silinder','ArmrestBaru_Kiri_Silinder'),('Silinder.001','ArmrestBaru_Kanan_Silinder')) if _ARMSRC[0]=='Mesh_0' else ()):   # cakram bulat di panel armrest baru: ikut model baru saja
     if _k in canon: canon[_k]=_nm
 # ---- armrest MODEL BARU (panel samping besar): Mesh_0 = kiri, Mesh_0.002 = kanan. Bagian biru muda -> hitam, ungu -> kayu (dipetakan setelah bahan digabung)
@@ -185,6 +190,7 @@ def _fc(o):
     me=o.data; n=len(me.polygons); c=np.zeros(n*3); me.polygons.foreach_get('center',c); m=np.zeros(n,np.int32); me.polygons.foreach_get('material_index',m); return c.reshape(-1,3),m
 for _k,_nm in _ARMPAIRS:
     if _k not in _V3LIDS: continue
+    if _nm.replace('Armrest3_','ArmrestBaru_') not in _KEY: continue
     _src=bpy.data.objects[_KEY[_nm.replace('Armrest3_','ArmrestBaru_')]]; _o=bpy.data.objects[_k]; _me=_o.data
     _cs,_ms=_fc(_src); _cd,_md=_fc(_o); _sn=[m.name if m else '' for m in _src.data.materials]
     _dn=[m.name if m else '' for m in _me.materials]
@@ -214,6 +220,10 @@ for _k,_nm in _ARMPAIRS:
         _sel=(((_cd[:,0]-_cx-_dxo)/(_a+0.02))**2+((_cd[:,1]-_cy)/(_b+0.02))**2<1)&(_cd[:,2]>1.36)&(np.abs(_pd[:,2])>0.5)
         _newmi[_sel&(_cd[:,0]>=_xlo)&(_cd[:,0]<=_xhi)]=_wi; _newmi[_sel&((_cd[:,0]<_xlo)|(_cd[:,0]>_xhi))]=_bi
         log('batas strip kayu',_nm,round(float(_xlo),3),round(float(_xhi),3))
+    for _si,_sm in enumerate(_me.materials):   # bahan krom/logam versi 3 = bahan yang sama dengan Ambassador 1
+        if _sm and _sm.name.startswith('armrest_krom'):
+            _rk=[m for m in _src.data.materials if m and m.name.startswith('armrest_krom')]
+            if _rk: _me.materials[_si]=_rk[0]
     _me.polygons.foreach_set('material_index',_newmi); _me.update()
     log('versi 3 disamakan dgn versi 2:',_nm,'face disalin',_cnt,'tutup cup kayu',int(_in.sum()))
 # ---- motif kayu armrest baru: UV Meshy bagian ungu tidak memetakan tekstur kayu (tampak polos) -> proyeksi bidang dari samping (y,z), serat memanjang horizontal
