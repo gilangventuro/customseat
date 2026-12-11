@@ -45,7 +45,7 @@ if _V3:
             _cf=np.linalg.lstsq(_A,_w[_ring,2],rcond=None)[0]
             _f=lambda x,y:_cf[0]+_cf[1]*x+_cf[2]*y+_cf[3]*x*x+_cf[4]*x*y+_cf[5]*y*y
             _top=_lv[_w[_lv,2]>1.40]
-            _w[_top,2]=_f(_w[_top,0]-_c[0],_w[_top,1]-_c[1])
+            _w[_top,2]=_f(_w[_top,0]-_c[0],_w[_top,1]-_c[1])+0.0006   # tutup sedikit di atas strip (cegah z-fighting di tepi lingkaran)
             _near=np.nonzero((_d<_R+0.012)&(_w[:,2]>1.40))[0]; _isn=np.zeros(len(_w),bool); _isn[_near]=True
             _lm=_isn[_lp]
             _gx=_cf[1]+2*_cf[3]*(_w[_lp[_lm],0]-_c[0])+_cf[4]*(_w[_lp[_lm],1]-_c[1]); _gy=_cf[2]+_cf[4]*(_w[_lp[_lm],0]-_c[0])+2*_cf[5]*(_w[_lp[_lm],1]-_c[1])
@@ -54,6 +54,12 @@ if _V3:
             _rx=_w[_lp[_rl],0]-_c[0]; _ry=_w[_lp[_rl],1]-_c[1]; _RA=np.stack([np.ones_like(_rx),_rx,_ry,_rx*_rx,_rx*_ry,_ry*_ry],1)
             _qx=_w[_lp[_lm],0]-_c[0]; _qy=_w[_lp[_lm],1]-_c[1]; _QA=np.stack([np.ones_like(_qx),_qx,_qy,_qx*_qx,_qx*_qy,_qy*_qy],1)
             _nl=np.stack([_QA@np.linalg.lstsq(_RA,_N[_rl][:,_j],rcond=None)[0] for _j in range(3)],1); _nl=_nl/np.linalg.norm(_nl,axis=1)[:,None]
+            _bl=np.nonzero((_d[_lp]>_R+0.012)&(_d[_lp]<_R+0.07)&(np.abs(_w[_lp,0]-_c[0])>0.112)&(_w[_lp,2]>1.40)&~np.isin(_lp,_alllid))[0]   # tepi hitam di luar lebar strip kayu: normal mengikuti tepi hitam sekitarnya (bukan normal strip) supaya tidak tampak kelabu
+            if len(_bl):
+                from mathutils import kdtree as _kdt
+                _kk=_kdt.KDTree(len(_bl)); [_kk.insert((float(_w[_lp[i],0]),float(_w[_lp[i],1]),float(_w[_lp[i],2])),int(n)) for n,i in enumerate(_bl)]; _kk.balance()
+                _ql=np.nonzero(_lm)[0]; _nb=np.array([_N[_bl[_kk.find((float(_w[_lp[i],0]),float(_w[_lp[i],1]),float(_w[_lp[i],2])))[1]]] for i in _ql])
+                _t=np.clip((np.abs(_qx)-0.100)/0.016,0,1); _t=(_t*_t*(3-2*_t))[:,None]; _nl=(1-_t)*_nl+_t*_nb; _nl=_nl/np.linalg.norm(_nl,axis=1)[:,None]
             log('normal strip rata2',np.round(_N[_rl].mean(0),3),'normal tutup rata2',np.round(_nl.mean(0),3),'lama',np.round((_nn@_M3[_n]).mean(0),3))
             _N[_lm]=_nl
             log('tutup cup diratakan',_n,'zt',round(_zt,3),'bidang',np.round(_cf[:3],3),'R',round(_R,3),'ring',len(_ring),'top',len(_top),'loops',int(_lm.sum()))
