@@ -25,7 +25,14 @@ if _V3:
     log('armrest versi 2 & 3 disejajarkan')
     # ---- versi 3: ratakan & haluskan tutup lubang cup (tutup = slot bahan 4 & 5): permukaan tutup disamakan dengan permukaan sekitar (fit kuadratik) dan normal dihaluskan, sehingga tepi lubang tidak tampak
     for _n in [x for x in ('Silinder.006','Silinder.002') if x in bpy.data.objects]:
-        _o=bpy.data.objects[_n]; _me=_o.data; _w=_wv(_o); _flip=np.linalg.det(_M3[_n])<0
+        _o=bpy.data.objects[_n]
+        _bm=bmesh.new(); _bm.from_mesh(_o.data); _bm.faces.ensure_lookup_table()   # permukaan tutup (ngon 32 sisi) dipecah jadi cincin2 halus supaya mengikuti lengkung strip (tidak bergelombang)
+        _nf=0
+        for _f in [f for f in _bm.faces if len(f.verts)==32 and f.material_index in (4,5) and np.mean([v.co.z for v in f.verts])>1.40]:
+            for _ in range(6): bmesh.ops.inset_region(_bm,faces=[_f],thickness=0.017,depth=0.0,use_even_offset=True,use_boundary=True)
+            bmesh.ops.poke(_bm,faces=[_f]); _nf+=1
+        _bm.to_mesh(_o.data); _bm.free(); _o.data.update(); log('tutup cup dipecah halus',_n,_nf,'poly',len(_o.data.polygons))
+        _me=_o.data; _w=_wv(_o); _flip=np.linalg.det(_M3[_n])<0
         _mi=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('material_index',_mi)
         _lp=np.zeros(len(_me.loops),dtype=np.int64); _me.loops.foreach_get('vertex_index',_lp)
         _st=np.zeros(len(_me.polygons),dtype=np.int64); _me.polygons.foreach_get('loop_start',_st)
@@ -63,6 +70,26 @@ if _V3:
             log('normal strip rata2',np.round(_N[_rl].mean(0),3),'normal tutup rata2',np.round(_nl.mean(0),3),'lama',np.round((_nn@_M3[_n]).mean(0),3))
             _N[_lm]=_nl
             log('tutup cup diratakan',_n,'zt',round(_zt,3),'bidang',np.round(_cf[:3],3),'R',round(_R,3),'ring',len(_ring),'top',len(_top),'loops',int(_lm.sum()))
+        # ---- seluruh permukaan atas strip kayu (di sekitar kedua tutup) diberi normal halus dari fit kubik satu bidang: bayangan/pantulan merata, tidak ada lingkaran/gelombang walau warna gelap
+        _ls=_V3LIDS.get(_n,[])
+        if _ls:
+            _cx=float(np.mean([l[0] for l in _ls])); _y0=min(l[1]-l[3] for l in _ls)-0.02; _y1=max(l[1]+l[3] for l in _ls)+0.02
+            _rg=np.nonzero((_w[:,2]>1.40)&(np.abs(_w[:,0]-_cx)<0.095)&(_w[:,1]>_y0)&(_w[:,1]<_y1))[0]
+            _T=[(i,j) for i in range(4) for j in range(4) if i+j<=3]
+            def _bs(x,y): return np.stack([x**i*y**j for i,j in _T],1)
+            _ok=np.ones(len(_rg),bool)
+            for _it in range(4):
+                _cc=np.linalg.lstsq(_bs(_w[_rg[_ok],0]-_cx,_w[_rg[_ok],1]),_w[_rg[_ok],2],rcond=None)[0]
+                _res=_bs(_w[_rg,0]-_cx,_w[_rg,1])@_cc-_w[_rg,2]; _ok=np.abs(_res)<0.0025
+            _pl=np.nonzero((_w[_lp,2]>1.40)&(np.abs(_w[_lp,0]-_cx)<0.115)&(_w[_lp,1]>_y0-0.03)&(_w[_lp,1]<_y1+0.03))[0]
+            _px=_w[_lp[_pl],0]-_cx; _py=_w[_lp[_pl],1]
+            _gx=sum(_cc[k]*i*_px**max(i-1,0)*_py**j for k,(i,j) in enumerate(_T)); _gy=sum(_cc[k]*j*_px**i*_py**max(j-1,0) for k,(i,j) in enumerate(_T))
+            _nf=np.stack([-_gx,-_gy,np.ones_like(_gx)],1); _nf=_nf/np.linalg.norm(_nf,axis=1)[:,None]
+            _sm=lambda v:(lambda t:t*t*(3-2*t))(np.clip(v,0,1))
+            _wt=(1-_sm((np.abs(_px)-0.085)/0.022))*_sm((_py-(_y0-0.03))/0.03)*_sm(((_y1+0.03)-_py)/0.03)
+            _wt=_wt*(np.einsum('ij,ij->i',_N[_pl],_nf)>0.5)
+            _nm=(1-_wt[:,None])*_N[_pl]+_wt[:,None]*_nf; _N[_pl]=_nm/np.linalg.norm(_nm,axis=1)[:,None]
+            log('strip kayu dihaluskan',_n,'fit verts',int(_ok.sum()),'/',len(_rg),'resid mm',round(float(np.abs(_res[_ok]).mean()*1000),3),'loops',len(_pl),'terpakai',int((_wt>0.5).sum()))
         _sv(_o,_w); _me.normals_split_custom_set(_N.tolist()); _me.update()
 names={o.name for o in bpy.data.objects if o.type=='MESH'}
 for o in bpy.data.objects:
