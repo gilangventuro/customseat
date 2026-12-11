@@ -53,7 +53,7 @@ if _V3:
             _sb=np.ones(_nb)
             for _b in range(_nb):
                 _m1=_bo==_b; _m2=_bl2==_b
-                if _m1.any() and _m2.any(): _sb[_b]=min(1.0,(float(_do[_ho][_m1].min())+0.0004)/float(_dl[_m2].max()))
+                if _m1.any() and _m2.any(): _sb[_b]=min(1.0,(float(_do[_ho][_m1].min())+0.0012)/float(_dl[_m2].max()))
             _ctr=(np.arange(_nb)+0.5)/_nb*2*np.pi-np.pi; _sv_=np.interp(_tl,np.concatenate([_ctr-2*np.pi,_ctr,_ctr+2*np.pi]),np.tile(_sb,3))
             _w[_lv,0]=_c0[0]+(_w[_lv,0]-_c0[0])*_sv_; _w[_lv,1]=_c0[1]+(_w[_lv,1]-_c0[1])*_sv_
             log('tutup dirapatkan ke lubang',_n,'skala min',round(float(_sb.min()),3),'maks',round(float(_sb.max()),3),'rim',round(float(_dl.min()),3),round(float(_dl.max()),3))
@@ -64,15 +64,15 @@ if _V3:
             _cf=np.linalg.lstsq(_A,_w[_ring,2],rcond=None)[0]
             _f=lambda x,y:_cf[0]+_cf[1]*x+_cf[2]*y+_cf[3]*x*x+_cf[4]*x*y+_cf[5]*y*y
             _top=_lv[_w[_lv,2]>1.40]
-            _w[_top,2]=_f(_w[_top,0]-_c[0],_w[_top,1]-_c[1])+0.0006   # tutup sedikit di atas strip (cegah z-fighting di tepi lingkaran)
-            _near=np.nonzero((_d<_R+0.012)&(_w[:,2]>1.40))[0]; _isn=np.zeros(len(_w),bool); _isn[_near]=True
-            _lm=_isn[_lp]
+            _w[_top,2]=_f(_w[_top,0]-_c[0],_w[_top,1]-_c[1])+0.0012   # tutup sedikit di atas strip (cegah z-fighting di tepi lingkaran)
+            _lm=np.isin(_lp,_top)   # hanya loop milik tutup (loop strip di sekitarnya tidak ditimpa penuh: di bahu strip yang melengkung fit kuadratik tidak berlaku -> muncul 'telinga' abu2)
             _gx=_cf[1]+2*_cf[3]*(_w[_lp[_lm],0]-_c[0])+_cf[4]*(_w[_lp[_lm],1]-_c[1]); _gy=_cf[2]+_cf[4]*(_w[_lp[_lm],0]-_c[0])+2*_cf[5]*(_w[_lp[_lm],1]-_c[1])
             _nn=np.stack([-_gx,-_gy,np.ones_like(_gx)],1); _nn=_nn/np.linalg.norm(_nn,axis=1)[:,None]
             _isr=np.zeros(len(_w),bool); _isr[_ring]=True; _rl=_isr[_lp]   # normal tutup = fit kuadratik dari normal asli strip kayu di sekitarnya (konvensi sama, tanpa batas lingkaran)
             _rx=_w[_lp[_rl],0]-_c[0]; _ry=_w[_lp[_rl],1]-_c[1]; _RA=np.stack([np.ones_like(_rx),_rx,_ry,_rx*_rx,_rx*_ry,_ry*_ry],1)
             _qx=_w[_lp[_lm],0]-_c[0]; _qy=_w[_lp[_lm],1]-_c[1]; _QA=np.stack([np.ones_like(_qx),_qx,_qy,_qx*_qx,_qx*_qy,_qy*_qy],1)
-            _nl=np.stack([_QA@np.linalg.lstsq(_RA,_N[_rl][:,_j],rcond=None)[0] for _j in range(3)],1); _nl=_nl/np.linalg.norm(_nl,axis=1)[:,None]
+            _cN=[np.linalg.lstsq(_RA,_N[_rl][:,_j],rcond=None)[0] for _j in range(3)]
+            _nl=np.stack([_QA@_cN[_j] for _j in range(3)],1); _nl=_nl/np.linalg.norm(_nl,axis=1)[:,None]
             _bl=np.nonzero((_d[_lp]>_R+0.012)&(_d[_lp]<_R+0.07)&(np.abs(_w[_lp,0]-_c[0])>0.112)&(_w[_lp,2]>1.40)&~np.isin(_lp,_alllid))[0]   # tepi hitam di luar lebar strip kayu: normal mengikuti tepi hitam sekitarnya (bukan normal strip) supaya tidak tampak kelabu
             if len(_bl):
                 from mathutils import kdtree as _kdt
@@ -81,6 +81,16 @@ if _V3:
                 _t=np.clip((np.abs(_qx)-0.100)/0.016,0,1); _t=(_t*_t*(3-2*_t))[:,None]; _nl=(1-_t)*_nl+_t*_nb; _nl=_nl/np.linalg.norm(_nl,axis=1)[:,None]
             log('normal strip rata2',np.round(_N[_rl].mean(0),3),'normal tutup rata2',np.round(_nl.mean(0),3),'lama',np.round((_nn@_M3[_n]).mean(0),3))
             _N[_lm]=_nl
+            # zona peralihan 6 mm di strip sekeliling tutup: normal dicampur ke fit (turun halus ke normal asli), pudar ke samping supaya bahu strip tidak ikut
+            from mathutils import kdtree as _kdt2
+            _k2=_kdt2.KDTree(len(_top)); [_k2.insert((float(_w[v,0]),float(_w[v,1]),float(_w[v,2])),int(n)) for n,v in enumerate(_top)]; _k2.balance()
+            _cd=np.nonzero((~np.isin(_lp,_alllid))&(_d[_lp]<_R+0.02)&(_w[_lp,2]>1.40))[0]
+            _dd=np.array([_k2.find((float(_w[_lp[i],0]),float(_w[_lp[i],1]),float(_w[_lp[i],2])))[2] for i in _cd])
+            _sx=np.clip((np.abs(_w[_lp[_cd],0]-_c[0])-0.070)/0.030,0,1); _lat=1-_sx*_sx*(3-2*_sx)
+            _wb=np.clip(1-_dd/0.006,0,1); _wb=_wb*_wb*(3-2*_wb)*_lat
+            _ax=_w[_lp[_cd],0]-_c[0]; _ay=_w[_lp[_cd],1]-_c[1]; _AA=np.stack([np.ones_like(_ax),_ax,_ay,_ax*_ax,_ax*_ay,_ay*_ay],1)
+            _n2=np.stack([_AA@_cN[_j] for _j in range(3)],1); _n2=_n2/np.linalg.norm(_n2,axis=1)[:,None]
+            _n3=(1-_wb[:,None])*_N[_cd]+_wb[:,None]*_n2; _N[_cd]=_n3/np.linalg.norm(_n3,axis=1)[:,None]
             log('tutup cup diratakan',_n,'zt',round(_zt,3),'bidang',np.round(_cf[:3],3),'R',round(_R,3),'ring',len(_ring),'top',len(_top),'loops',int(_lm.sum()))
         # ---- seluruh permukaan atas strip kayu (di sekitar kedua tutup) diberi normal halus dari fit kubik satu bidang: bayangan/pantulan merata, tidak ada lingkaran/gelombang walau warna gelap
         _ls=_V3LIDS.get(_n,[])
