@@ -120,7 +120,7 @@ if _V3:
         _sv(_o,_w); _me.normals_split_custom_set(_N.tolist()); _me.update()
         # ---- PELAT KAYU HALUS: satu permukaan menutup kedua tutup cup dan strip di antaranya (mengikuti kontur strip, tepi meruncing menyatu ke strip); tonjolan strip di bawah pelat diratakan -> bulatan tidak tampak, permukaan flat rata
         if _ls and len(_FIT)>=len(_ls):
-            _fits=_FIT[-len(_ls):]; _cxp=float(np.mean([l[0] for l in _ls])); _ylo=min(l[1]-l[3] for l in _ls)-0.012; _yhi=max(l[1]+l[3] for l in _ls)+0.012; _HX=0.118; _TP=0.013
+            _fits=_FIT[-len(_ls):]; _cxp=float(np.mean([l[0] for l in _ls])); _ylo=min(l[1]-l[3] for l in _ls)-0.020; _yhi=max(l[1]+l[3] for l in _ls)+0.020; _HX=0.118; _TP=0.020
             _smp=lambda v:(lambda t:t*t*(3-2*t))(np.clip(v,0,1))
             def _Fz(px,py):
                 zs=[]
@@ -137,6 +137,8 @@ if _V3:
             _PZ=_FG+0.0008*_tt-0.004*(1-_tt)
             _dFy,_dFx=np.gradient(_FG,0.004,0.004); _PN=np.stack([-_dFx,-_dFy,np.ones_like(_dFx)],-1); _PN=_PN/np.linalg.norm(_PN,axis=-1,keepdims=True)
             _bm=bmesh.new(); _bm.from_mesh(_me); _bm.verts.ensure_lookup_table(); _bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(_bm,geom=[_bm.verts[int(i)] for i in _alllid],context='VERTS')   # silinder tutup cup lama dibuang (tertutup pelat): tidak ada sisa tepi/titik di bawah pelat
+            _bm.verts.ensure_lookup_table(); _bm.faces.ensure_lookup_table()
             _nv0=len(_bm.verts); _nf0=len(_bm.faces); _nl0=sum(len(f.verts) for f in _bm.faces)
             _VV=[[None]*_nx for _ in range(_ny)]
             for _j in range(_ny):
