@@ -10,7 +10,7 @@ def log(*a): print(*a,flush=True)
 bpy.ops.wm.open_mainfile(filepath=P+'SEATS ALLDILA UPDATE 2.blend')
 for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remove(m)
 # ---- armrest versi 2 (Silinder, Silinder.001) & versi 3 (Silinder.006 kiri, Silinder.002 kanan; lubang cup sudah tertutup di mesh) disimpan user di posisi berbeda di file Blender -> sejajarkan semuanya ke posisi kursi
-_V3LIDS={}
+_V3LIDS={}; _FIT=[]; _PLATE0={}
 _V3=all(n in bpy.data.objects for n in ('Silinder','Silinder.006'))   # sisi kanan armrest Ambassador sudah dihapus user dari file Blender (kanan hanya Alpha)
 if _V3:
     def _wv(o):
@@ -63,7 +63,12 @@ if _V3:
             _x=_w[_ring,0]-_c[0]; _y=_w[_ring,1]-_c[1]; _A=np.stack([np.ones_like(_x),_x,_y,_x*_x,_x*_y,_y*_y],1)   # permukaan sekitar lubang (strip kayu melengkung ke samping)
             _cf=np.linalg.lstsq(_A,_w[_ring,2],rcond=None)[0]
             _f=lambda x,y:_cf[0]+_cf[1]*x+_cf[2]*y+_cf[3]*x*x+_cf[4]*x*y+_cf[5]*y*y
+            _cfc=_cf.copy(); _cc0=_c.copy()
             _top=_lv[_w[_lv,2]>1.40]
+            _Sx=np.nonzero(~np.isin(np.arange(len(_w)),_alllid)&(_w[:,2]>1.38)&(_d<_R+0.015)&(_d>0.09))[0]; _rS=_w[_Sx,2]-_f(_w[_Sx,0]-_c[0],_w[_Sx,1]-_c[1]); _okx=np.abs(_rS)<0.003; _Sx=_Sx[_okx]; _rS=_rS[_okx]
+            from mathutils import kdtree as _kdtP
+            _kP=_kdtP.KDTree(len(_Sx)); [_kP.insert((float(_w[v,0]),float(_w[v,1]),0.0),int(n)) for n,v in enumerate(_Sx)]; _kP.balance()
+            _FIT.append((_cc0,_cfc,_kP,_rS.copy(),_R))
             _w[_top,2]=_f(_w[_top,0]-_c[0],_w[_top,1]-_c[1])+0.0012   # tutup sedikit di atas strip (cegah z-fighting di tepi lingkaran)
             _lm=np.isin(_lp,_top)   # hanya loop milik tutup (loop strip di sekitarnya tidak ditimpa penuh: di bahu strip yang melengkung fit kuadratik tidak berlaku -> muncul 'telinga' abu2)
             _gx=_cf[1]+2*_cf[3]*(_w[_lp[_lm],0]-_c[0])+_cf[4]*(_w[_lp[_lm],1]-_c[1]); _gy=_cf[2]+_cf[4]*(_w[_lp[_lm],0]-_c[0])+2*_cf[5]*(_w[_lp[_lm],1]-_c[1])
@@ -113,6 +118,52 @@ if _V3:
             _nm=(1-_wt[:,None])*_N[_pl]+_wt[:,None]*_nf; _N[_pl]=_nm/np.linalg.norm(_nm,axis=1)[:,None]
             log('strip kayu dihaluskan',_n,'fit verts',int(_ok.sum()),'/',len(_rg),'resid mm',round(float(np.abs(_res[_ok]).mean()*1000),3),'loops',len(_pl),'terpakai',int((_wt>0.5).sum()))
         _sv(_o,_w); _me.normals_split_custom_set(_N.tolist()); _me.update()
+        # ---- PELAT KAYU HALUS: satu permukaan menutup kedua tutup cup dan strip di antaranya (mengikuti kontur strip, tepi meruncing menyatu ke strip); tonjolan strip di bawah pelat diratakan -> bulatan tidak tampak, permukaan flat rata
+        if _ls and len(_FIT)>=len(_ls):
+            _fits=_FIT[-len(_ls):]; _cxp=float(np.mean([l[0] for l in _ls])); _ylo=min(l[1]-l[3] for l in _ls)-0.012; _yhi=max(l[1]+l[3] for l in _ls)+0.012; _HX=0.118; _TP=0.013
+            _smp=lambda v:(lambda t:t*t*(3-2*t))(np.clip(v,0,1))
+            def _Fz(px,py):
+                zs=[]
+                for (c0,cf,kp,rs,R0) in _fits:
+                    x=px-c0[0]; y=py-c0[1]; z0=cf[0]+cf[1]*x+cf[2]*y+cf[3]*x*x+cf[4]*x*y+cf[5]*y*y
+                    nn=kp.find_n((float(px),float(py),0.0),12); ww=np.array([1.0/(q[2]+0.002)**2 for q in nn]); zs.append(z0+float((ww*rs[[q[1] for q in nn]]).sum()/ww.sum()))
+                if len(zs)==1: return zs[0]
+                wy=_smp(((py-_fits[0][0][1])/ (_fits[1][0][1]-_fits[0][0][1])-0.25)/0.5)   # campuran antar dua tutup menurut y
+                return zs[0]*(1-wy)+zs[1]*wy
+            _gx=np.arange(_cxp-_HX,_cxp+_HX+1e-6,0.004); _gy=np.arange(_ylo,_yhi+1e-6,0.004); _nx=len(_gx); _ny=len(_gy)
+            _FG=np.array([[_Fz(x,y) for x in _gx] for y in _gy])   # [ny,nx]
+            _XX,_YY=np.meshgrid(_gx,_gy)
+            _tt=_smp((_HX-np.abs(_XX-_cxp))/_TP)*_smp((_YY-_ylo)/_TP)*_smp((_yhi-_YY)/_TP)
+            _PZ=_FG+0.0008*_tt-0.004*(1-_tt)
+            _dFy,_dFx=np.gradient(_FG,0.004,0.004); _PN=np.stack([-_dFx,-_dFy,np.ones_like(_dFx)],-1); _PN=_PN/np.linalg.norm(_PN,axis=-1,keepdims=True)
+            _bm=bmesh.new(); _bm.from_mesh(_me); _bm.verts.ensure_lookup_table(); _bm.faces.ensure_lookup_table()
+            _nv0=len(_bm.verts); _nf0=len(_bm.faces); _nl0=sum(len(f.verts) for f in _bm.faces)
+            _VV=[[None]*_nx for _ in range(_ny)]
+            for _j in range(_ny):
+                for _i in range(_nx): _VV[_j][_i]=_bm.verts.new((float(_gx[_i]),float(_gy[_j]),float(_PZ[_j,_i])))
+            _wind=-1 if os.environ.get('PLATEFLIP','0')=='1' else 1
+            for _j in range(_ny-1):
+                for _i in range(_nx-1):
+                    _q=[_VV[_j][_i],_VV[_j][_i+1],_VV[_j+1][_i+1],_VV[_j+1][_i]][::_wind]
+                    _fq=_bm.faces.new(_q); _fq.material_index=4
+            # tonjolan strip di bawah pelat diratakan (hanya diturunkan, tidak pernah dinaikkan)
+            _bm.verts.ensure_lookup_table(); _cl=0
+            for _v in _bm.verts[:_nv0]:
+                _x,_y,_z=_v.co
+                if _z>1.34 and abs(_x-_cxp)<_HX and _ylo<_y<_yhi:
+                    _fi=(_x-(_cxp-_HX))/0.004; _fj=(_y-_ylo)/0.004; _i=min(max(int(_fi),0),_nx-2); _j=min(max(int(_fj),0),_ny-2); _u=min(max(_fi-_i,0.0),1.0); _vv=min(max(_fj-_j,0.0),1.0)
+                    _pzb=_PZ[_j,_i]*(1-_u)*(1-_vv)+_PZ[_j,_i+1]*_u*(1-_vv)+_PZ[_j+1,_i]*(1-_u)*_vv+_PZ[_j+1,_i+1]*_u*_vv
+                    _tb=_tt[_j,_i]*(1-_u)*(1-_vv)+_tt[_j,_i+1]*_u*(1-_vv)+_tt[_j+1,_i]*(1-_u)*_vv+_tt[_j+1,_i+1]*_u*_vv
+                    if _tb>0.35 and _z>_pzb-0.0008: _v.co.z=float(_pzb-0.0008); _cl+=1
+            _bm.to_mesh(_me); _bm.free(); _me.update(); _PLATE0[_n]=_nf0
+            _N2=np.zeros(len(_me.loops)*3); _me.corner_normals.foreach_get('vector',_N2); _N2=_N2.reshape(-1,3)
+            _k=_nl0
+            for _j in range(_ny-1):
+                for _i in range(_nx-1):
+                    _cs4=[(_j,_i),(_j,_i+1),(_j+1,_i+1),(_j+1,_i)][::_wind]
+                    for (_a,_b) in _cs4: _N2[_k]=_PN[_a,_b]; _k+=1
+            _me.normals_split_custom_set(_N2.tolist()); _me.update()
+            log('pelat kayu halus',_n,'grid',_nx,'x',_ny,'strip diratakan',_cl,'z pelat-F mm',round(float((_PZ-_FG).max()*1000),2))
 names={o.name for o in bpy.data.objects if o.type=='MESH'}
 for o in bpy.data.objects:
     if o.type=='MESH':
@@ -279,6 +330,8 @@ for _k,_nm in _ARMPAIRS:
         if _sm and _sm.name.startswith('armrest_krom'):
             _rk=[m for m in _src.data.materials if m and m.name.startswith('armrest_krom')]
             if _rk: _me.materials[_si]=_rk[0]
+    if _k in _PLATE0:
+        _pf=np.arange(len(_cd))>=_PLATE0[_k]; _newmi[_pf&(_cd[:,0]>=_xlo)&(_cd[:,0]<=_xhi)]=_wi; _newmi[_pf&((_cd[:,0]<_xlo)|(_cd[:,0]>_xhi))]=_bi
     _me.polygons.foreach_set('material_index',_newmi); _me.update()
     log('versi 3 disamakan dgn versi 2:',_nm,'face disalin',_cnt,'tutup cup kayu',int(_in.sum()))
 # ---- motif kayu armrest baru: UV Meshy bagian ungu tidak memetakan tekstur kayu (tampak polos) -> proyeksi bidang dari samping (y,z), serat memanjang horizontal
