@@ -45,6 +45,18 @@ if _V3:
             if len(_ps): _lidv.append(np.unique(np.concatenate([_lp[_st[i]:_st[i]+_tt[i]] for i in _ps])))
         _alllid=np.unique(np.concatenate(_lidv)) if _lidv else np.zeros(0,np.int64)
         for _lv in _lidv:
+            # tutup dirapatkan ke tepi lubang (tutup asli melebar ~1 cm melewati lubang -> membentuk "plat"/gundukan di sisi strip): skala radial per sudut sampai tepat di tepi lubang (+0,4 mm)
+            _c0=_w[_lv,:2].mean(0); _dl=np.hypot(*(_w[_lv,:2]-_c0).T); _tl=np.arctan2(_w[_lv,1]-_c0[1],_w[_lv,0]-_c0[0]); _zt0=float(np.median(_w[_lv,2][_w[_lv,2]>1.40]))
+            _do=np.hypot(_w[:,0]-_c0[0],_w[:,1]-_c0[1]); _to=np.arctan2(_w[:,1]-_c0[1],_w[:,0]-_c0[0]); _nb=36
+            _ho=np.nonzero((_w[:,2]>_zt0-0.03)&(_do>0.06)&(_do<_dl.max()+0.03)&~np.isin(np.arange(len(_w)),_alllid))[0]
+            _bo=((_to[_ho]+np.pi)/(2*np.pi)*_nb).astype(int)%_nb; _bl2=((_tl+np.pi)/(2*np.pi)*_nb).astype(int)%_nb
+            _sb=np.ones(_nb)
+            for _b in range(_nb):
+                _m1=_bo==_b; _m2=_bl2==_b
+                if _m1.any() and _m2.any(): _sb[_b]=min(1.0,(float(_do[_ho][_m1].min())+0.0004)/float(_dl[_m2].max()))
+            _ctr=(np.arange(_nb)+0.5)/_nb*2*np.pi-np.pi; _sv_=np.interp(_tl,np.concatenate([_ctr-2*np.pi,_ctr,_ctr+2*np.pi]),np.tile(_sb,3))
+            _w[_lv,0]=_c0[0]+(_w[_lv,0]-_c0[0])*_sv_; _w[_lv,1]=_c0[1]+(_w[_lv,1]-_c0[1])*_sv_
+            log('tutup dirapatkan ke lubang',_n,'skala min',round(float(_sb.min()),3),'maks',round(float(_sb.max()),3),'rim',round(float(_dl.min()),3),round(float(_dl.max()),3))
             _c=_w[_lv,:2].mean(0); _R=float(np.hypot(*(_w[_lv,:2]-_c).T).max()); _d=np.hypot(_w[:,0]-_c[0],_w[:,1]-_c[1])
             _V3LIDS.setdefault(_n,[]).append((float(_c[0]),float(_c[1]),float(np.ptp(_w[_lv,0])/2),float(np.ptp(_w[_lv,1])/2)))
             _zt=float(np.median(_w[_lv,2][_w[_lv,2]>1.40])); _ring=np.nonzero((_d>_R+0.02)&(_d<_R+0.10)&(np.abs(_w[:,0]-_c[0])<0.115)&(np.abs(_w[:,2]-_zt)<0.05)&~np.isin(np.arange(len(_w)),_alllid))[0]
@@ -86,7 +98,7 @@ if _V3:
             _gx=sum(_cc[k]*i*_px**max(i-1,0)*_py**j for k,(i,j) in enumerate(_T)); _gy=sum(_cc[k]*j*_px**i*_py**max(j-1,0) for k,(i,j) in enumerate(_T))
             _nf=np.stack([-_gx,-_gy,np.ones_like(_gx)],1); _nf=_nf/np.linalg.norm(_nf,axis=1)[:,None]
             _sm=lambda v:(lambda t:t*t*(3-2*t))(np.clip(v,0,1))
-            _wt=(1-_sm((np.abs(_px)-0.085)/0.022))*_sm((_py-(_y0-0.03))/0.03)*_sm(((_y1+0.03)-_py)/0.03)
+            _wt=(1-_sm((np.abs(_px)-0.070)/0.030))*_sm((_py-(_y0-0.03))/0.03)*_sm(((_y1+0.03)-_py)/0.03)
             _wt=_wt*(np.einsum('ij,ij->i',_N[_pl],_nf)>0.5)
             _nm=(1-_wt[:,None])*_N[_pl]+_wt[:,None]*_nf; _N[_pl]=_nm/np.linalg.norm(_nm,axis=1)[:,None]
             log('strip kayu dihaluskan',_n,'fit verts',int(_ok.sum()),'/',len(_rg),'resid mm',round(float(np.abs(_res[_ok]).mean()*1000),3),'loops',len(_pl),'terpakai',int((_wt>0.5).sum()))
