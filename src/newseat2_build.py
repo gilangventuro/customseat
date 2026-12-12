@@ -120,7 +120,7 @@ if _V3:
         _sv(_o,_w); _me.normals_split_custom_set(_N.tolist()); _me.update()
         # ---- PELAT KAYU HALUS: satu permukaan menutup kedua tutup cup dan strip di antaranya (mengikuti kontur strip, tepi meruncing menyatu ke strip); tonjolan strip di bawah pelat diratakan -> bulatan tidak tampak, permukaan flat rata
         if _ls and len(_FIT)>=len(_ls):
-            _fits=_FIT[-len(_ls):]; _cxp=float(np.mean([l[0] for l in _ls])); _ylo=min(l[1]-l[3] for l in _ls)-0.020; _yhi=max(l[1]+l[3] for l in _ls)+0.020; _HX=0.118; _TP=0.020
+            _fits=_FIT[-len(_ls):]; _cxp=float(np.mean([l[0] for l in _ls])); _ylo=min(l[1]-l[3] for l in _ls)-0.030; _yhi=max(l[1]+l[3] for l in _ls)+0.030; _HX=0.118; _TP=0.004
             _smp=lambda v:(lambda t:t*t*(3-2*t))(np.clip(v,0,1))
             def _Fz(px,py):
                 zs=[]
@@ -132,14 +132,22 @@ if _V3:
                 return zs[0]*(1-wy)+zs[1]*wy
             _gx=np.arange(_cxp-_HX,_cxp+_HX+1e-6,0.004); _gy=np.arange(_ylo,_yhi+1e-6,0.004); _nx=len(_gx); _ny=len(_gy)
             _FG=np.array([[_Fz(x,y) for x in _gx] for y in _gy])   # [ny,nx]
+            def _blur(A,r,n=3):
+                for _ in range(n):
+                    for ax in (0,1):
+                        pad=[(0,0),(0,0)]; pad[ax]=(r,r); B=np.pad(A,pad,mode='edge'); k=np.ones(2*r+1)/(2*r+1)
+                        A=np.apply_along_axis(lambda v:np.convolve(v,k,mode='valid'),ax,B)
+                return A
+            _FG=_blur(_FG,2)   # permukaan acuan dihaluskan (bintik interpolasi di dekat tepi lubang membuat bayangan kotak-kotak)
             _XX,_YY=np.meshgrid(_gx,_gy)
             _tt=_smp((_HX-np.abs(_XX-_cxp))/_TP)*_smp((_YY-_ylo)/_TP)*_smp((_yhi-_YY)/_TP)
-            _PZ=_FG+0.0008*_tt-0.004*(1-_tt)
+            _PZ=_FG+0.0008*_tt-0.004*(1-_tt)   # sementara; dihitung ulang dengan tinggi strip nyata setelah bm dibuat
             _dFy,_dFx=np.gradient(_FG,0.004,0.004); _PN=np.stack([-_dFx,-_dFy,np.ones_like(_dFx)],-1); _PN=_PN/np.linalg.norm(_PN,axis=-1,keepdims=True)
             _bm=bmesh.new(); _bm.from_mesh(_me); _bm.verts.ensure_lookup_table(); _bm.faces.ensure_lookup_table()
             bmesh.ops.delete(_bm,geom=[_bm.verts[int(i)] for i in _alllid],context='VERTS')   # silinder tutup cup lama dibuang (tertutup pelat): tidak ada sisa tepi/titik di bawah pelat
             _bm.verts.ensure_lookup_table(); _bm.faces.ensure_lookup_table()
             _nv0=len(_bm.verts); _nf0=len(_bm.faces); _nl0=sum(len(f.verts) for f in _bm.faces)
+            _PZ=_FG+0.0008*_tt-0.0015*(1-_tt)   # tepi pelat curam (menyelam ke bawah strip dalam ~7 mm): garis temu tipis, tidak ada pita sebidang/z-fighting
             _VV=[[None]*_nx for _ in range(_ny)]
             for _j in range(_ny):
                 for _i in range(_nx): _VV[_j][_i]=_bm.verts.new((float(_gx[_i]),float(_gy[_j]),float(_PZ[_j,_i])))
@@ -156,7 +164,7 @@ if _V3:
                     _fi=(_x-(_cxp-_HX))/0.004; _fj=(_y-_ylo)/0.004; _i=min(max(int(_fi),0),_nx-2); _j=min(max(int(_fj),0),_ny-2); _u=min(max(_fi-_i,0.0),1.0); _vv=min(max(_fj-_j,0.0),1.0)
                     _pzb=_PZ[_j,_i]*(1-_u)*(1-_vv)+_PZ[_j,_i+1]*_u*(1-_vv)+_PZ[_j+1,_i]*(1-_u)*_vv+_PZ[_j+1,_i+1]*_u*_vv
                     _tb=_tt[_j,_i]*(1-_u)*(1-_vv)+_tt[_j,_i+1]*_u*(1-_vv)+_tt[_j+1,_i]*(1-_u)*_vv+_tt[_j+1,_i+1]*_u*_vv
-                    if _tb>0.35 and _z>_pzb-0.0008: _v.co.z=float(_pzb-0.0008); _cl+=1
+                    if _tb>0.9 and _z>_pzb-0.0012: _v.co.z=float(_pzb-0.0012); _cl+=1   # tonjolan di bawah pelat diturunkan; di tepi pelat selisihnya kecil karena pelat mengikuti tinggi strip nyata
             _bm.to_mesh(_me); _bm.free(); _me.update(); _PLATE0[_n]=_nf0
             _N2=np.zeros(len(_me.loops)*3); _me.corner_normals.foreach_get('vector',_N2); _N2=_N2.reshape(-1,3)
             _k=_nl0
