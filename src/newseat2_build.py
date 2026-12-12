@@ -10,7 +10,7 @@ def log(*a): print(*a,flush=True)
 bpy.ops.wm.open_mainfile(filepath=P+'SEATS ALLDILA UPDATE 2.blend')
 for m in [m for m in bpy.data.materials if m.users==0]: bpy.data.materials.remove(m)
 # ---- armrest versi 2 (Silinder, Silinder.001) & versi 3 (Silinder.006 kiri, Silinder.002 kanan; lubang cup sudah tertutup di mesh) disimpan user di posisi berbeda di file Blender -> sejajarkan semuanya ke posisi kursi
-_V3LIDS={}; _FIT=[]; _PLATE0={}
+_V3LIDS={}; _FIT=[]; _PLATE0={}; _PLATE_RND={}
 _V3=all(n in bpy.data.objects for n in ('Silinder','Silinder.006'))   # sisi kanan armrest Ambassador sudah dihapus user dari file Blender (kanan hanya Alpha)
 if _V3:
     def _wv(o):
@@ -151,6 +151,20 @@ if _V3:
             _VV=[[None]*_nx for _ in range(_ny)]
             for _j in range(_ny):
                 for _i in range(_nx): _VV[_j][_i]=_bm.verts.new((float(_gx[_i]),float(_gy[_j]),float(_PZ[_j,_i])))
+            # ujung depan pelat (sisi ylo) dibulatkan seperti Ambassador 1: sudut atas-bawah pelat berjari-jari _RC; di luar lengkung diisi hitam (lihat pembagian bahan); ujung atas (tengah strip kayu) tetap
+            _RC=float(os.environ.get('PLATERC','0.09')); _yc=_ylo+5.0
+            def _sdf(x,y):
+                qx=abs(x-_cxp)-(_HX-_RC); qy=abs(y-_yc)-(5.0-_RC)
+                return math.hypot(max(qx,0.0),max(qy,0.0))+min(max(qx,qy),0.0)-_RC
+            _sn=0
+            for _j in range(1,_ny):
+                if _gy[_j]>_ylo+_RC+0.01: break
+                for _i in range(1,_nx-1):
+                    _x=float(_gx[_i]); _y=float(_gy[_j]); _d=_sdf(_x,_y)
+                    if abs(_d)<0.0030:
+                        _e=1e-4; _g=np.array([(_sdf(_x+_e,_y)-_sdf(_x-_e,_y)),(_sdf(_x,_y+_e)-_sdf(_x,_y-_e))]); _g=_g/max(np.linalg.norm(_g),1e-9)
+                        _VV[_j][_i].co.x=_x-_d*_g[0]; _VV[_j][_i].co.y=_y-_d*_g[1]; _sn+=1
+            _PLATE_RND[_n]=(_cxp,_ylo,_HX,_RC,_yc); log('ujung pelat dibulatkan',_n,'R',_RC,'titik disejajarkan',_sn)
             _wind=-1 if os.environ.get('PLATEFLIP','0')=='1' else 1
             for _j in range(_ny-1):
                 for _i in range(_nx-1):
@@ -342,6 +356,11 @@ for _k,_nm in _ARMPAIRS:
             if _rk: _me.materials[_si]=_rk[0]
     if _k in _PLATE0:
         _pf=np.arange(len(_cd))>=_PLATE0[_k]; _newmi[_pf&(_cd[:,0]>=_xlo)&(_cd[:,0]<=_xhi)]=_wi; _newmi[_pf&((_cd[:,0]<_xlo)|(_cd[:,0]>_xhi))]=_bi
+        if _k in _PLATE_RND:   # di luar lengkung ujung depan pelat -> hitam (menutup sudut siku strip kayu asli di bawahnya)
+            _cx0,_ylo0,_HX0,_RC0,_yc0=_PLATE_RND[_k]
+            _qx=np.abs(_cd[:,0]-_cx0-_dxo)-(_HX0-_RC0); _qy=np.abs(_cd[:,1]-_yc0)-(5.0-_RC0)
+            _dd=np.hypot(np.maximum(_qx,0),np.maximum(_qy,0))+np.minimum(np.maximum(_qx,_qy),0)-_RC0
+            _newmi[_pf&(_dd>0)&(_cd[:,1]<_ylo0+_RC0+0.01)]=_bi
     _me.polygons.foreach_set('material_index',_newmi); _me.update()
     log('versi 3 disamakan dgn versi 2:',_nm,'face disalin',_cnt,'tutup cup kayu',int(_in.sum()))
 # ---- motif kayu armrest baru: UV Meshy bagian ungu tidak memetakan tekstur kayu (tampak polos) -> proyeksi bidang dari samping (y,z), serat memanjang horizontal
