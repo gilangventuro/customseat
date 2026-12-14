@@ -230,6 +230,10 @@ function getBaseModel(file, stripMaterials){
         });
         toStrip.forEach(n => n.parent && n.parent.remove(n));
       }
+      /* armrest Ambassador 1 & 2 hanya pilihan di halaman edit; di menu depan hanya armrest Alpha (kalau tidak, ketiganya bertumpuk -> armrest tampak dobel) */
+      const hideArm = [];
+      obj.traverse(n => { if (n.isMesh && /ArmrestBaru|Armrest3/.test(n.name + ' ' + (n.parent ? n.parent.name : ''))) hideArm.push(n); });
+      hideArm.forEach(n => n.parent && n.parent.remove(n));
       tintTexP.then(tt => {
       obj.traverse(n => {
         if (!n.isMesh) return;
