@@ -347,7 +347,7 @@ function resizeViewer(entry){
 }
 
 cards.forEach(setupMiniViewer);
-window.addEventListener('resize', () => cards.forEach(resizeViewer));
+window.addEventListener('resize', () => { cards.forEach(resizeViewer); cards.forEach(poseCard); });
 
 /* ---------- carousel orbit: kursi lama berputar ke belakang lalu berhenti di sisi kiri (blur) ---------- */
 const PHI_FRONT = 0, PHI_LEFT = 270;
@@ -360,9 +360,12 @@ function poseCard(entry){
   const blur = d >= 0 ? 2.5 * (1 - d) : 2.5 + 2.5 * -d;
   const op = d >= 0 ? 0.55 + 0.45 * d : 0.55 + 0.15 * d;
   const el = entry.el;
+  /* layar sempit: tidak ada ruang untuk kursi samping -> disembunyikan (jika tidak, menumpuk di belakang kursi utama dan armrest tampak dobel) */
+  const narrow = stage.clientWidth <= 1000;
   el.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
   el.style.zIndex = Math.round(10 + d * 6);
-  el.style.opacity = op;
+  el.style.opacity = narrow ? op * Math.max(0, d) : op;
+  el.style.pointerEvents = narrow && d < 0.99 ? 'none' : '';
   el.style.filter = blur < 0.05 ? 'none' : `blur(${blur}px)`;
 }
 function layout(){
