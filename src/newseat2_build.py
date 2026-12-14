@@ -119,17 +119,40 @@ if _V3:
             log('strip kayu dihaluskan',_n,'fit verts',int(_ok.sum()),'/',len(_rg),'resid mm',round(float(np.abs(_res[_ok]).mean()*1000),3),'loops',len(_pl),'terpakai',int((_wt>0.5).sum()))
         _sv(_o,_w); _me.normals_split_custom_set(_N.tolist()); _me.update()
         # ---- PELAT KAYU HALUS: satu permukaan menutup kedua tutup cup dan strip di antaranya (mengikuti kontur strip, tepi meruncing menyatu ke strip); tonjolan strip di bawah pelat diratakan -> bulatan tidak tampak, permukaan flat rata
-        if _ls and len(_FIT)>=len(_ls):
-            _fits=_FIT[-len(_ls):]; _cxp=float(np.mean([l[0] for l in _ls])); _ylo=min(l[1]-l[3] for l in _ls)-0.030; _yhi=max(l[1]+l[3] for l in _ls)+0.030; _HX=0.118; _TP=0.004
+        # ---- lubang kotak (kantong) di strip kayu setelah kedua cup: pelat diperpanjang menutupinya. Batas lubang dideteksi dari dasar kantong (z 1.10-1.27); permukaan acuan = fit kuadratik strip di sekelilingnya + residu
+        _nrect=0
+        if _ls and os.environ.get('RECTHOLE','1')=='1':
+            _cx_=float(np.mean([l[0] for l in _ls])); _yc_=max(l[1] for l in _ls)
+            _fl=np.nonzero((_w[:,2]>1.10)&(_w[:,2]<1.27)&(_w[:,0]>-1.44)&(_w[:,0]<-1.22)&(_w[:,1]>-1.26)&(_w[:,1]<-0.93))[0]   # kantong kotak: x -1,40..-1,26 & y -1,21..-0,97 (koordinat setelah disejajarkan)
+            if len(_fl)>200:
+                _rx0,_rx1=float(_w[_fl,0].min())-0.012,float(_w[_fl,0].max())+0.012; _ry0,_ry1=float(_w[_fl,1].min())-0.012,float(_w[_fl,1].max())+0.012
+                _rc=np.array([(_rx0+_rx1)/2,(_ry0+_ry1)/2])
+                _cand=np.nonzero((_w[:,2]>1.25)&(np.abs(_w[:,0]-_cx_)<0.115)&(_w[:,1]>_ry0-0.10)&(_w[:,1]<_ry1+0.10)&~((_w[:,0]>_rx0-0.02)&(_w[:,0]<_rx1+0.02)&(_w[:,1]>_ry0-0.02)&(_w[:,1]<_ry1+0.02)))[0]
+                _ck=np.round(_w[_cand,0]/0.004).astype(np.int64)*100000+np.round(_w[_cand,1]/0.004).astype(np.int64)
+                _o2=np.lexsort((_w[_cand,2],_ck)); _cs_=_ck[_o2]; _last=np.r_[_cs_[1:]!=_cs_[:-1],True]; _cm=dict(zip(_cs_[_last],_w[_cand[_o2],2][_last]))
+                _cand=_cand[_w[_cand,2]>=np.array([_cm[k] for k in _ck])-0.002]   # hanya permukaan atas (maks per sel 4 mm)
+                _x=_w[_cand,0]-_rc[0]; _y=_w[_cand,1]-_rc[1]; _A=np.stack([np.ones_like(_x),_x,_y,_x*_x,_x*_y,_y*_y],1); _okr=np.ones(len(_cand),bool)
+                for _it in range(5):
+                    _cfr=np.linalg.lstsq(_A[_okr],_w[_cand[_okr],2],rcond=None)[0]; _rr=_w[_cand,2]-_A@_cfr; _okr=np.abs(_rr)<0.004
+                _rr=_rr[_okr]; _cand=_cand[_okr]
+                from mathutils import kdtree as _kdtR
+                _kR=_kdtR.KDTree(len(_cand)); [_kR.insert((float(_w[v,0]),float(_w[v,1]),0.0),int(n)) for n,v in enumerate(_cand)]; _kR.balance()
+                _FIT.append((_rc.copy(),_cfr,_kR,_rr.copy(),0.1)); _nrect=1; _RECTB=(_rx0,_rx1,_ry0,_ry1)
+                log('lubang kotak ditemukan',_n,'x',round(_rx0,3),round(_rx1,3),'y',round(_ry0,3),round(_ry1,3),'ring',len(_cand),'resid mm',round(float(np.abs(_rr).mean()*1000),3))
+        if _ls and len(_FIT)>=len(_ls)+_nrect:
+            _fits=_FIT[-(len(_ls)+_nrect):]; _cxp=float(np.mean([l[0] for l in _ls])); _ylo=min(l[1]-l[3] for l in _ls)-0.030; _yhi=(_RECTB[3] if _nrect else max(l[1]+l[3] for l in _ls))+0.030; _HX=0.118; _TP=0.004
             _smp=lambda v:(lambda t:t*t*(3-2*t))(np.clip(v,0,1))
             def _Fz(px,py):
                 zs=[]
                 for (c0,cf,kp,rs,R0) in _fits:
                     x=px-c0[0]; y=py-c0[1]; z0=cf[0]+cf[1]*x+cf[2]*y+cf[3]*x*x+cf[4]*x*y+cf[5]*y*y
                     nn=kp.find_n((float(px),float(py),0.0),12); ww=np.array([1.0/(q[2]+0.002)**2 for q in nn]); zs.append(z0+float((ww*rs[[q[1] for q in nn]]).sum()/ww.sum()))
-                if len(zs)==1: return zs[0]
-                wy=_smp(((py-_fits[0][0][1])/ (_fits[1][0][1]-_fits[0][0][1])-0.25)/0.5)   # campuran antar dua tutup menurut y
-                return zs[0]*(1-wy)+zs[1]*wy
+                z=zs[0]
+                for _q in range(1,len(zs)):   # campuran berurutan antar tutup/lubang menurut y
+                    _t=(py-_fits[_q-1][0][1])/(_fits[_q][0][1]-_fits[_q-1][0][1])
+                    wy=_smp((_t-0.25)/0.5) if _q==1 else _smp((_t-0.30)/0.35)   # lubang kotak: peralihan di zona tumpang tindih kedua fit
+                    z=z*(1-wy)+zs[_q]*wy
+                return z
             _gx=np.arange(_cxp-_HX,_cxp+_HX+1e-6,0.004); _gy=np.arange(_ylo,_yhi+1e-6,0.004); _nx=len(_gx); _ny=len(_gy)
             _FG=np.array([[_Fz(x,y) for x in _gx] for y in _gy])   # [ny,nx]
             def _blur(A,r,n=3):
