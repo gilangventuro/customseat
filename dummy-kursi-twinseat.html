@@ -210,7 +210,8 @@ const progress = document.getElementById('progress');
 const hint = document.getElementById('hint');
 const stage = document.querySelector('.view');
 
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+const LITE = matchMedia('(max-width:900px)').matches || matchMedia('(pointer:coarse)').matches;   /* perangkat mobile: tanpa antialias & resolusi dibatasi agar ringan */
+const renderer = new THREE.WebGLRenderer({canvas, antialias:!LITE, alpha:true, powerPreference:'high-performance'});
 /* krom perak: logam penuh + peta lingkungan gradasi studio (tanpa peta lingkungan logam tampak hitam; tanpa metalik tampak putih) */
 const CHROME_ENV = (() => {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
@@ -423,7 +424,7 @@ function resize(){
   const full = !matchMedia('(max-width:900px)').matches;
   const w = full ? innerWidth : stage.clientWidth, h = full ? innerHeight : stage.clientHeight;
   renderer.setSize(w, h, false);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.25 : 2));
   camera.aspect = w / h;
   if (full) {
     /* geser pusat gambar ke tengah area kiri (di luar panel) & di bawah navbar */

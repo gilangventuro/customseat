@@ -153,6 +153,7 @@ const MODELS = [
   },
 ];
 
+const LITE = matchMedia('(max-width:1000px)').matches || matchMedia('(pointer:coarse)').matches, LITE_NARROW = matchMedia('(max-width:1000px)').matches;
 const track = document.getElementById('track');
 const btnPick = document.getElementById('btnPick');
 const stage = document.getElementById('stage');
@@ -284,7 +285,7 @@ MODELS.forEach((m) => {
 
 function setupMiniViewer(entry){
   const canvas = entry.el.querySelector('canvas');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE, alpha: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.3;
@@ -342,11 +343,12 @@ function resizeViewer(entry){
   const w = entry.el.clientWidth, h = entry.el.clientHeight;
   if (!w || !h) return;
   entry.renderer.setSize(w, h, false);
-  entry.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  entry.renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.5 : 2));
   if (entry.camera) { entry.camera.aspect = w / h; entry.camera.updateProjectionMatrix(); }
 }
 
-cards.forEach(setupMiniViewer);
+/* layar sempit: kursi samping tersembunyi, jadi tidak perlu dimuat/dirender (hemat memori GPU & waktu muat) */
+cards.forEach((entry, i) => { if (!(LITE_NARROW && i !== centerIndex)) setupMiniViewer(entry); });
 window.addEventListener('resize', () => { cards.forEach(resizeViewer); cards.forEach(poseCard); });
 
 /* ---------- carousel orbit: kursi lama berputar ke belakang lalu berhenti di sisi kiri (blur) ---------- */
@@ -496,6 +498,7 @@ const origSetCenter = setCenter;
 setCenter = function(i){
   origSetCenter(i);
   const entry = cards[centerIndex];
+  if (!entry.renderer) setupMiniViewer(entry);   /* viewer kartu yang tadinya disembunyikan dibuat saat dipilih */
   entry.rotY = 0;
   if (entry.group) entry.group.rotation.y = 0;
   requestAnimationFrame(renderAll);
