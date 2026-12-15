@@ -1159,6 +1159,11 @@ if os.environ.get('XSTITCH','1')=='1':
         _bc=border_chains(_o,ymax=(1.0 if 'Footrest' in _kn else 0.0))
         if not _bc: log('silang kosong',_kn); continue
         _ox=make_cross(_o,_bc,_nn,_sm,only=None); keep.append(_ox); log('silang',_nn,len(_bc),len(_ox.data.polygons)//6)
+# ---- armrest Ambassador 1 & 2 dinaikkan supaya garis atasnya sejajar dengan armrest Alpha (permintaan user; dilakukan paling akhir agar ambang tinggi di langkah bahan/pelat tidak terpengaruh)
+_ARMUP=float(os.environ.get('ARMUP','0.07'))
+for _o in list(bpy.data.objects):
+    if _o.type=='MESH' and (_o.name.startswith('ArmrestBaru_') or _o.name.startswith('Armrest3_')) and _ARMUP:
+        _w=W(_o); _w[:,2]+=_ARMUP; setW(_o,_w); log('armrest dinaikkan',_o.name,_ARMUP)
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
