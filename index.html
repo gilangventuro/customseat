@@ -441,13 +441,7 @@ function setCenter(i){
   orbitTo();
   updateSpecs(1000);
   updatePager();
-/* layar sempit: pager dipindah ke atas kartu spesifikasi (memilih kursi tanpa scroll); layar lebar: kembali ke dasar halaman */
-const pagerEl = document.getElementById('pager'), sideEl = document.querySelector('.side'), wrapEl = document.querySelector('.wrap'), mqNarrow = matchMedia('(max-width:1000px)');
-function placePager(){
-  if (mqNarrow.matches) { if (pagerEl.parentNode !== stage) stage.insertBefore(pagerEl, sideEl); }
-  else if (pagerEl.parentNode !== wrapEl) wrapEl.appendChild(pagerEl);
-}
-mqNarrow.addEventListener('change', placePager); placePager();
+
 }
 
 /* ---------- pager: titik per model, yang terpilih memanjang dengan nama model ---------- */
@@ -463,6 +457,13 @@ function updatePager(){ [...pgDots.children].forEach((b, i) => b.classList.toggl
 document.getElementById('pgPrev').onclick = () => setCenter(centerIndex - 1);
 document.getElementById('pgNext').onclick = () => setCenter(centerIndex + 1);
 updatePager();
+/* layar sempit: pager dipindah ke atas kartu spesifikasi (memilih kursi tanpa scroll); layar lebar: kembali ke dasar halaman */
+const pagerEl = document.getElementById('pager'), sideEl = document.querySelector('.side'), wrapEl = document.querySelector('.wrap'), mqNarrow = matchMedia('(max-width:1000px)');
+function placePager(){
+  if (mqNarrow.matches) { if (pagerEl.parentNode !== stage) stage.insertBefore(pagerEl, sideEl); }
+  else if (pagerEl.parentNode !== wrapEl) wrapEl.appendChild(pagerEl);
+}
+mqNarrow.addEventListener('change', placePager); placePager();
 
 /* ---------- pilih model: klik kartu di samping, atau geser (drag) dengan kursor ---------- */
 let dragStartX = null, justDragged = false;
