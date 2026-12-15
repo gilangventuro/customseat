@@ -1164,6 +1164,16 @@ _ARMUP=float(os.environ.get('ARMUP','0.07'))
 for _o in list(bpy.data.objects):
     if _o.type=='MESH' and (_o.name.startswith('ArmrestBaru_') or _o.name.startswith('Armrest3_')) and _ARMUP:
         _w=W(_o); _w[:,2]+=_ARMUP; setW(_o,_w); log('armrest dinaikkan',_o.name,_ARMUP)
+# ---- armrest Alpha kanan: ujung depan dinaikkan sedikit (permintaan user) dengan memutar seluruh lengan pada engsel (y=-0,75, z=0,80) sumbu x -> pangkal tetap menempel; normal ikut berputar (transform_apply)
+_RKUP=float(os.environ.get('RKANANUP','0.05'))
+if _RKUP:
+    import mathutils
+    for _o in [x for x in bpy.data.objects if x.type=='MESH' and x.name.startswith('Handrest_Kanan_04')]:
+        _ang=math.asin(_RKUP/0.85); _pv=mathutils.Vector((0,-0.75,0.80))
+        bpy.ops.object.select_all(action='DESELECT'); _o.select_set(True); bpy.context.view_layer.objects.active=_o
+        _o.matrix_world=mathutils.Matrix.Translation(_pv)@mathutils.Matrix.Rotation(-_ang,4,'X')@mathutils.Matrix.Translation(-_pv)@_o.matrix_world
+        bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+        log('armrest Alpha kanan dinaikkan',_o.name,round(math.degrees(_ang),2),'derajat')
 # ---- buang semua yang bukan bagian model baru, lalu ekspor
 final={o.name for o in keep}
 for o in list(bpy.data.objects):
