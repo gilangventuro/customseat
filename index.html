@@ -82,7 +82,10 @@
   .pg-arrow svg{width:34px;height:14px;stroke:#2a2d33;fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
   /* mobile / layar sempit: kartu di bawah model, animasi tumbuh dari atas ke bawah */
   @media (max-width:1000px){
-    .pager{position:static;width:min(520px,88vw);margin:0 auto;padding:6px 0 26px}
+    .pager{position:static;width:min(360px,90vw);margin:2px auto 0;padding:0 0 12px;gap:10px}   /* di mobile: di atas kartu spesifikasi, selebar kartu */
+    .pg-arrow svg{width:22px}
+    .pg-dots{gap:10px}
+    .pg-dot.on{width:150px}
     .stage{flex:none;display:block;overflow:hidden;padding-bottom:24px}
     .track{height:340px}
     .card{height:100%}
@@ -438,6 +441,13 @@ function setCenter(i){
   orbitTo();
   updateSpecs(1000);
   updatePager();
+/* layar sempit: pager dipindah ke atas kartu spesifikasi (memilih kursi tanpa scroll); layar lebar: kembali ke dasar halaman */
+const pagerEl = document.getElementById('pager'), sideEl = document.querySelector('.side'), wrapEl = document.querySelector('.wrap'), mqNarrow = matchMedia('(max-width:1000px)');
+function placePager(){
+  if (mqNarrow.matches) { if (pagerEl.parentNode !== stage) stage.insertBefore(pagerEl, sideEl); }
+  else if (pagerEl.parentNode !== wrapEl) wrapEl.appendChild(pagerEl);
+}
+mqNarrow.addEventListener('change', placePager); placePager();
 }
 
 /* ---------- pager: titik per model, yang terpilih memanjang dengan nama model ---------- */
