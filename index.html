@@ -139,7 +139,7 @@ const MODELS = [
     id: "kursi-twinseat",
     name: "Twin Captain Seat",
     desc: "Dari hasil scan 3D — detail jahitan & list asli, warna kulit bisa diganti.",
-    file: "assets/twin-seat-meshy.glb",
+    file: "assets/twin-seat-meshy.glb?v=20261215a",
     dummy: false,
     target: "dummy-kursi-twinseat.html",
   },
@@ -147,7 +147,7 @@ const MODELS = [
     id: "kursi-twinseat-b", pickId: "kursi-twinseat",
     name: "Twin Captain Seat",
     desc: "Dari hasil scan 3D — detail jahitan & list asli, warna kulit bisa diganti.",
-    file: "assets/twin-seat-meshy.glb",
+    file: "assets/twin-seat-meshy.glb?v=20261215a",
     dummy: false,
     target: "dummy-kursi-twinseat.html",
   },
@@ -217,7 +217,7 @@ function applyChrome(m){
 const tintTexP = new Promise(res => new THREE.TextureLoader().load('assets/textures/leather-tint-base.webp?v=20261130a', tx => { tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; res(tx); }, undefined, () => res(null)));
 function getBaseModel(file, stripMaterials){
   if (sharedModels[file]) return sharedModels[file].promise;
-  const isGltf = /\.(glb|gltf)$/i.test(file);
+  const isGltf = /\.(glb|gltf)(\?.*)?$/i.test(file);
   const p = new Promise((resolve, reject) => {
     const onLoad = raw => {
       const obj = isGltf ? raw.scene : raw;
